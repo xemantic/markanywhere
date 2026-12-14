@@ -794,6 +794,42 @@ class InlineSyntaxEscapingRoundTripTest {
     }
 
     @Test
+    fun `should keep the whitespace of a dropped link with no href`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +"foo"; "a"("href" to "") { +" " }; +"bar " ; "a" { +" " }; +"baz" } }
+        val expected = semanticEvents { "p" { +"foo bar  baz" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should label a link holding only an empty emphasis span with its href`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +"a "; "a"("href" to "/x") { "strong" { } }; +" b "; "a"("href" to "/y") { "em" { +" " } } } }
+        val expected = semanticEvents { "p" { +"a "; "a"("href" to "/x") { +"/x" }; +" b "; "a"("href" to "/y") { +"/y" } } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should drop a code span holding an empty text`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +"a "; "code" { +"" }; +" b "; "code" { +"`" }; +" c" } }
+        val expected = semanticEvents { "p" { +"a  b "; "code" { +"`" }; +" c" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
     fun `should escape a dollar before a char written escaped`() = runTest {
         // given — `$\<` would open math
         val events = semanticEvents { "p" { +$$"price $<10 or $^x" } }

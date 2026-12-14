@@ -554,15 +554,14 @@ private suspend fun FlowCollector<SemanticEvent>.emitEncodedLink(
     // The renderer labels a link with nothing to click by its href (issue
     // #218), which the encoded destination would turn into `ref:<id>:<href>`
     // label text — so the original href is written as the label here, where
-    // it is still known. Same rule as the renderer's: no content but
-    // whitespace and empty code spans. An href-less one is left to the
-    // renderer.
+    // it is still known (same rule as the renderer's: nothing but whitespace,
+    // empty code and empty emphasis). An href-less one keeps its content and
+    // gets an empty text, which tells the renderer to write it as it is.
     val href = open["href"] ?: ""
     val close = buffer[end - 1].takeIf { end - 1 > start && it is Unmark && it.name == "a" }
     val contentEnd = if (close != null) end - 1 else end
-    if (!wrapsBlockContent && href.isNotEmpty() &&
-        (start + 1 until contentEnd).all { buffer[it].rendersNoLabel() }
-    ) {
+    if (!wrapsBlockContent && (start + 1 until contentEnd).all { buffer[it].rendersNoLabel() }) {
+        if (href.isEmpty()) for (k in start + 1 until contentEnd) emit(buffer[k])
         emit(SemanticEvent.Text(href))
         if (close != null) emit(close)
         return
@@ -582,13 +581,15 @@ private suspend fun FlowCollector<SemanticEvent>.emitEncodedLink(
 }
 
 // Whether [this] event inside a link writes nothing the renderer counts as a
-// label: whitespace, or the mark of a code span (its content is judged on its
-// own).
+// label: whitespace, or the mark of a code or emphasis span (its content is
+// judged on its own).
 private fun SemanticEvent.rendersNoLabel(): Boolean = when (this) {
     is Text -> text.isBlank()
-    is Mark -> !isTagged && name == "code"
-    is Unmark -> !isTagged && name == "code"
+    is Mark -> !isTagged && name in LABEL_LESS_SPANS
+    is Unmark -> !isTagged && name in LABEL_LESS_SPANS
 }
+
+private val LABEL_LESS_SPANS = setOf("code", "em", "strong", "del", "mark", "sup")
 
 // Index just past the matching </a> of the <a> mark at [start], or [end] when
 // the close never arrives (an unclosed link in the end-of-stream flush).

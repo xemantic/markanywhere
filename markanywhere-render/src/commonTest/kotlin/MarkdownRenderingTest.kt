@@ -1101,6 +1101,55 @@ class MarkdownRenderingTest {
     }
 
     @Test
+    fun `should keep the whitespace of a dropped link with no href`() = runTest {
+        // given
+        val flow = semanticEvents { "p" { +"foo"; "a"("href" to "") { +" " }; +"bar" } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "foo bar"
+    }
+
+    @Test
+    fun `should label a link holding only an empty emphasis span with its href`() = runTest {
+        // given
+        val flow = semanticEvents { "p" { "a"("href" to "/x") { "strong" { } }; +" "; "a"("href" to "/y") { "em" { +" " } } } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "[/x](/x) [/y](/y)"
+    }
+
+    @Test
+    fun `should drop a code span holding an empty text`() = runTest {
+        // given
+        val flow = semanticEvents { "p" { +"a "; "code" { +"" }; +" b" } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "a  b"
+    }
+
+    @Test
+    fun `should keep a link holding an empty text as it is`() = runTest {
+        // given — how a producer that knows better keeps a link empty (see
+        // encodeActionableLinkRefs)
+        val flow = semanticEvents { "p" { "a"("href" to "ref:7:") { +"" } } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "[](ref:7:)"
+    }
+
+    @Test
     fun `should keep an empty code span in a fenced code block`() = runTest {
         // given
         val flow = semanticEvents { "pre" { "code" { } } }

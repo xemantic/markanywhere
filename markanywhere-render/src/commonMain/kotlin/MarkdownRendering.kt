@@ -41,7 +41,10 @@ import kotlinx.coroutines.flow.flow
  * backtick fence can be made longer than any internal backtick run). These
  * match the parser's own buffering constraints. A text event ending in a char
  * whose escaping depends on the char after it (`$b` is math, `$5` is not) is
- * held for one event.
+ * held for one event. The mark of an inline code span or a link is held until
+ * its first content shows it is not empty (a link's whitespace, empty code and
+ * empty emphasis are held with it): an empty code span is dropped, and an
+ * empty link is labelled with its href.
  *
  * Untagged events (Markdown-derived) are emitted using Markdown syntax —
  * headings as `#`-prefixed lines, emphasis as `*…*` / `**…**`, links as
@@ -1968,14 +1971,16 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     // a code span pairing with a later one in the paragraph, and `[](/x)` is
     // a link with nothing to click (issue #218). So an empty code span is
     // taken out of the stream before anything sees it, and an empty link —
-    // also one holding only whitespace — gets its href as its label text (or
-    // is taken out too, when it has no href). Doing it on the events, ahead of
-    // every lookahead, means the text before the span is escaped for what
-    // actually follows it, a closer before it stays right-flanking, an
-    // emphasis span holding only it is dropped like any empty one, and the
-    // href is escaped as the label text a re-render reads it as. Held: the
-    // span's mark, and for a link the whitespace after it, until the next
-    // event tells whether it is empty.
+    // also one holding only whitespace, empty code or empty emphasis — gets
+    // its href as its label text (or, with no href, leaves its whitespace).
+    // Doing it on the events, ahead of every lookahead, means the text before
+    // the span is escaped for what actually follows it, a closer before it
+    // stays right-flanking, an emphasis span holding only it is dropped like
+    // any empty one, and the href is escaped as the label text a re-render
+    // reads it as. Held: the span's mark and, in a link, what renders no
+    // label, until the next event tells whether it is empty. An empty text
+    // event is ignored in a code span but is content to a link: it is how a
+    // producer keeps a link empty (see encodeActionableLinkRefs).
     val heldSpan = mutableListOf<SemanticEvent>()
     var preDepth = 0
 
@@ -1988,28 +1993,53 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         heldSpan.clear()
     }
 
+    // The emphasis mark held since the innermost held link opened and not yet
+    // closed, if any.
+    fun heldOpenEmphasis(from: Int): SemanticEvent.Mark? {
+        val open = mutableListOf<SemanticEvent.Mark>()
+        for (k in from until heldSpan.size) {
+            val held = heldSpan[k]
+            if (held.isEmphasisMark()) open += held as SemanticEvent.Mark
+            else if (held.isEmphasisUnmark()) open.removeLastOrNull()
+        }
+        return open.lastOrNull()
+    }
+
     suspend fun elide(event: SemanticEvent) {
         if (heldSpan.isNotEmpty()) {
-            val openIndex = heldSpan.indexOfLast { it is Mark }
+            val openIndex = heldSpan.indexOfLast { it is Mark && !it.isEmphasisMark() }
             val open = heldSpan[openIndex] as Mark
+            val inLink = open.name == "a"
             when {
                 // An empty code span in an otherwise empty link is held too.
                 event.opensElidableSpan() -> {
                     heldSpan += event
                     return
                 }
-                open.name == "a" && event is Text && event.text.isBlank() -> {
+                event is Text && event.text.isEmpty() && !inLink -> return
+                inLink && event is Text && event.text.isNotEmpty() && event.text.isBlank() ||
+                    inLink && event.isEmphasisMark() ||
+                    inLink && event.isEmphasisUnmark() &&
+                    heldOpenEmphasis(openIndex)?.name == (event as SemanticEvent.Unmark).name -> {
                     heldSpan += event
                     return
                 }
-                event is Unmark && event.name == open.name -> {
+                event is Unmark && event.name == open.name && heldOpenEmphasis(openIndex) == null -> {
+                    val content = heldSpan.subList(openIndex + 1, heldSpan.size).toList()
                     while (heldSpan.size > openIndex) heldSpan.removeLast()
                     val href = open.attributes["href"] ?: ""
-                    if (open.name == "a" && href.isNotEmpty()) {
+                    if (inLink && href.isNotEmpty()) {
                         flushHeldSpans()
                         route(open)
                         route(SemanticEvent.Text(href))
                         route(event)
+                    } else if (inLink) {
+                        // Its whitespace still separates the words around it.
+                        val whitespace = content.filterIsInstance<SemanticEvent.Text>().joinToString("") { it.text }
+                        if (whitespace.isNotEmpty()) {
+                            if (heldSpan.isEmpty()) route(SemanticEvent.Text(whitespace))
+                            else heldSpan += SemanticEvent.Text(whitespace)
+                        }
                     }
                     return
                 }
