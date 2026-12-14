@@ -1,0 +1,39 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-flow>
+open annotation class com.xemantic.markanywhere.flow/SemanticEventDsl : kotlin/Annotation { // com.xemantic.markanywhere.flow/SemanticEventDsl|null[0]
+    constructor <init>() // com.xemantic.markanywhere.flow/SemanticEventDsl.<init>|<init>(){}[0]
+}
+
+final class com.xemantic.markanywhere.flow/SemanticEventScope { // com.xemantic.markanywhere.flow/SemanticEventScope|null[0]
+    constructor <init>(kotlin/Boolean = ..., kotlinx.coroutines.flow/FlowCollector<com.xemantic.markanywhere/SemanticEvent>) // com.xemantic.markanywhere.flow/SemanticEventScope.<init>|<init>(kotlin.Boolean;kotlinx.coroutines.flow.FlowCollector<com.xemantic.markanywhere.SemanticEvent>){}[0]
+
+    final val tagged // com.xemantic.markanywhere.flow/SemanticEventScope.tagged|{}tagged[0]
+        final fun <get-tagged>(): kotlin/Boolean // com.xemantic.markanywhere.flow/SemanticEventScope.tagged.<get-tagged>|<get-tagged>(){}[0]
+
+    final suspend fun (kotlin/Char).unaryPlus() // com.xemantic.markanywhere.flow/SemanticEventScope.unaryPlus|unaryPlus@kotlin.Char(){}[0]
+    final suspend fun (kotlin/String).invoke(kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.coroutines/SuspendFunction1<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin/Unit>) // com.xemantic.markanywhere.flow/SemanticEventScope.invoke|invoke@kotlin.String(kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.coroutines.SuspendFunction1<com.xemantic.markanywhere.flow.SemanticEventScope,kotlin.Unit>){}[0]
+    final suspend fun (kotlin/String).invoke(kotlin/Array<out kotlin/Pair<kotlin/String, kotlin/String>>..., kotlin.coroutines/SuspendFunction1<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin/Unit>) // com.xemantic.markanywhere.flow/SemanticEventScope.invoke|invoke@kotlin.String(kotlin.Array<out|kotlin.Pair<kotlin.String,kotlin.String>>...;kotlin.coroutines.SuspendFunction1<com.xemantic.markanywhere.flow.SemanticEventScope,kotlin.Unit>){}[0]
+    final suspend fun (kotlin/String).unaryPlus() // com.xemantic.markanywhere.flow/SemanticEventScope.unaryPlus|unaryPlus@kotlin.String(){}[0]
+    final suspend fun emit(com.xemantic.markanywhere/SemanticEvent) // com.xemantic.markanywhere.flow/SemanticEventScope.emit|emit(com.xemantic.markanywhere.SemanticEvent){}[0]
+    final suspend fun emit(kotlin.collections/Iterable<com.xemantic.markanywhere/SemanticEvent>) // com.xemantic.markanywhere.flow/SemanticEventScope.emit|emit(kotlin.collections.Iterable<com.xemantic.markanywhere.SemanticEvent>){}[0]
+    final suspend fun mark(kotlin/String, kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // com.xemantic.markanywhere.flow/SemanticEventScope.mark|mark(kotlin.String;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    final suspend fun mark(kotlin/String, kotlin/Boolean = ..., kotlin/Array<out kotlin/Pair<kotlin/String, kotlin/String>>...) // com.xemantic.markanywhere.flow/SemanticEventScope.mark|mark(kotlin.String;kotlin.Boolean;kotlin.Array<out|kotlin.Pair<kotlin.String,kotlin.String>>...){}[0]
+    final suspend fun tag(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.coroutines/SuspendFunction1<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin/Unit>) // com.xemantic.markanywhere.flow/SemanticEventScope.tag|tag(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.coroutines.SuspendFunction1<com.xemantic.markanywhere.flow.SemanticEventScope,kotlin.Unit>){}[0]
+    final suspend fun tag(kotlin/String, kotlin/Array<out kotlin/Pair<kotlin/String, kotlin/String>>..., kotlin.coroutines/SuspendFunction1<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin/Unit>) // com.xemantic.markanywhere.flow/SemanticEventScope.tag|tag(kotlin.String;kotlin.Array<out|kotlin.Pair<kotlin.String,kotlin.String>>...;kotlin.coroutines.SuspendFunction1<com.xemantic.markanywhere.flow.SemanticEventScope,kotlin.Unit>){}[0]
+    final suspend fun tagged(kotlin.coroutines/SuspendFunction1<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin/Unit>) // com.xemantic.markanywhere.flow/SemanticEventScope.tagged|tagged(kotlin.coroutines.SuspendFunction1<com.xemantic.markanywhere.flow.SemanticEventScope,kotlin.Unit>){}[0]
+    final suspend fun text(kotlin/String) // com.xemantic.markanywhere.flow/SemanticEventScope.text|text(kotlin.String){}[0]
+    final suspend fun unmark(kotlin/String, kotlin/Boolean = ...) // com.xemantic.markanywhere.flow/SemanticEventScope.unmark|unmark(kotlin.String;kotlin.Boolean){}[0]
+    final suspend fun untagged(kotlin.coroutines/SuspendFunction1<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin/Unit>) // com.xemantic.markanywhere.flow/SemanticEventScope.untagged|untagged(kotlin.coroutines.SuspendFunction1<com.xemantic.markanywhere.flow.SemanticEventScope,kotlin.Unit>){}[0]
+}
+
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.flow/dropStructuralWhitespace(kotlin.collections/Set<kotlin/String>): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.flow/dropStructuralWhitespace|dropStructuralWhitespace@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(kotlin.collections.Set<kotlin.String>){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.flow/dropStructuralWhitespace(kotlin/Function1<com.xemantic.markanywhere/SemanticEvent.Mark, kotlin/Boolean> = ...): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.flow/dropStructuralWhitespace|dropStructuralWhitespace@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(kotlin.Function1<com.xemantic.markanywhere.SemanticEvent.Mark,kotlin.Boolean>){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.flow/mergeAdjacentText(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.flow/mergeAdjacentText|mergeAdjacentText@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun com.xemantic.markanywhere.flow/semanticEvents(kotlin/Boolean = ..., kotlin.coroutines/SuspendFunction1<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin/Unit>): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.flow/semanticEvents|semanticEvents(kotlin.Boolean;kotlin.coroutines.SuspendFunction1<com.xemantic.markanywhere.flow.SemanticEventScope,kotlin.Unit>){}[0]
+final suspend fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.flow/toJsonLines(): kotlin/String // com.xemantic.markanywhere.flow/toJsonLines|toJsonLines@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]

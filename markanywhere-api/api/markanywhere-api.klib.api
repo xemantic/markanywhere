@@ -1,0 +1,118 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-api>
+sealed interface com.xemantic.markanywhere/SemanticEvent { // com.xemantic.markanywhere/SemanticEvent|null[0]
+    abstract interface Marked { // com.xemantic.markanywhere/SemanticEvent.Marked|null[0]
+        abstract val isTagged // com.xemantic.markanywhere/SemanticEvent.Marked.isTagged|{}isTagged[0]
+            abstract fun <get-isTagged>(): kotlin/Boolean // com.xemantic.markanywhere/SemanticEvent.Marked.isTagged.<get-isTagged>|<get-isTagged>(){}[0]
+        abstract val name // com.xemantic.markanywhere/SemanticEvent.Marked.name|{}name[0]
+            abstract fun <get-name>(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Marked.name.<get-name>|<get-name>(){}[0]
+    }
+
+    final class Mark : com.xemantic.markanywhere/SemanticEvent, com.xemantic.markanywhere/SemanticEvent.Marked { // com.xemantic.markanywhere/SemanticEvent.Mark|null[0]
+        constructor <init>(kotlin/String, kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // com.xemantic.markanywhere/SemanticEvent.Mark.<init>|<init>(kotlin.String;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+
+        final val attributes // com.xemantic.markanywhere/SemanticEvent.Mark.attributes|{}attributes[0]
+            final fun <get-attributes>(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.xemantic.markanywhere/SemanticEvent.Mark.attributes.<get-attributes>|<get-attributes>(){}[0]
+        final val isTagged // com.xemantic.markanywhere/SemanticEvent.Mark.isTagged|{}isTagged[0]
+            final fun <get-isTagged>(): kotlin/Boolean // com.xemantic.markanywhere/SemanticEvent.Mark.isTagged.<get-isTagged>|<get-isTagged>(){}[0]
+        final val name // com.xemantic.markanywhere/SemanticEvent.Mark.name|{}name[0]
+            final fun <get-name>(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Mark.name.<get-name>|<get-name>(){}[0]
+
+        final fun component1(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Mark.component1|component1(){}[0]
+        final fun component2(): kotlin/Boolean // com.xemantic.markanywhere/SemanticEvent.Mark.component2|component2(){}[0]
+        final fun component3(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.xemantic.markanywhere/SemanticEvent.Mark.component3|component3(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...): com.xemantic.markanywhere/SemanticEvent.Mark // com.xemantic.markanywhere/SemanticEvent.Mark.copy|copy(kotlin.String;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere/SemanticEvent.Mark.equals|equals(kotlin.Any?){}[0]
+        final fun get(kotlin/String): kotlin/String? // com.xemantic.markanywhere/SemanticEvent.Mark.get|get(kotlin.String){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere/SemanticEvent.Mark.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Mark.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.xemantic.markanywhere/SemanticEvent.Mark> { // com.xemantic.markanywhere/SemanticEvent.Mark.$serializer|null[0]
+            final val descriptor // com.xemantic.markanywhere/SemanticEvent.Mark.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.xemantic.markanywhere/SemanticEvent.Mark.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.xemantic.markanywhere/SemanticEvent.Mark.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): com.xemantic.markanywhere/SemanticEvent.Mark // com.xemantic.markanywhere/SemanticEvent.Mark.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, com.xemantic.markanywhere/SemanticEvent.Mark) // com.xemantic.markanywhere/SemanticEvent.Mark.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.xemantic.markanywhere.SemanticEvent.Mark){}[0]
+        }
+
+        final object Companion { // com.xemantic.markanywhere/SemanticEvent.Mark.Companion|null[0]
+            final val $childSerializers // com.xemantic.markanywhere/SemanticEvent.Mark.Companion.$childSerializers|{}$childSerializers[0]
+
+            final fun serializer(): kotlinx.serialization/KSerializer<com.xemantic.markanywhere/SemanticEvent.Mark> // com.xemantic.markanywhere/SemanticEvent.Mark.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final class Text : com.xemantic.markanywhere/SemanticEvent { // com.xemantic.markanywhere/SemanticEvent.Text|null[0]
+        constructor <init>(kotlin/String) // com.xemantic.markanywhere/SemanticEvent.Text.<init>|<init>(kotlin.String){}[0]
+
+        final val text // com.xemantic.markanywhere/SemanticEvent.Text.text|{}text[0]
+            final fun <get-text>(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Text.text.<get-text>|<get-text>(){}[0]
+
+        final fun component1(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Text.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.xemantic.markanywhere/SemanticEvent.Text // com.xemantic.markanywhere/SemanticEvent.Text.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere/SemanticEvent.Text.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere/SemanticEvent.Text.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Text.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.xemantic.markanywhere/SemanticEvent.Text> { // com.xemantic.markanywhere/SemanticEvent.Text.$serializer|null[0]
+            final val descriptor // com.xemantic.markanywhere/SemanticEvent.Text.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.xemantic.markanywhere/SemanticEvent.Text.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.xemantic.markanywhere/SemanticEvent.Text.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): com.xemantic.markanywhere/SemanticEvent.Text // com.xemantic.markanywhere/SemanticEvent.Text.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, com.xemantic.markanywhere/SemanticEvent.Text) // com.xemantic.markanywhere/SemanticEvent.Text.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.xemantic.markanywhere.SemanticEvent.Text){}[0]
+        }
+
+        final object Companion { // com.xemantic.markanywhere/SemanticEvent.Text.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<com.xemantic.markanywhere/SemanticEvent.Text> // com.xemantic.markanywhere/SemanticEvent.Text.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final class Unmark : com.xemantic.markanywhere/SemanticEvent, com.xemantic.markanywhere/SemanticEvent.Marked { // com.xemantic.markanywhere/SemanticEvent.Unmark|null[0]
+        constructor <init>(kotlin/String, kotlin/Boolean = ...) // com.xemantic.markanywhere/SemanticEvent.Unmark.<init>|<init>(kotlin.String;kotlin.Boolean){}[0]
+
+        final val isTagged // com.xemantic.markanywhere/SemanticEvent.Unmark.isTagged|{}isTagged[0]
+            final fun <get-isTagged>(): kotlin/Boolean // com.xemantic.markanywhere/SemanticEvent.Unmark.isTagged.<get-isTagged>|<get-isTagged>(){}[0]
+        final val name // com.xemantic.markanywhere/SemanticEvent.Unmark.name|{}name[0]
+            final fun <get-name>(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Unmark.name.<get-name>|<get-name>(){}[0]
+
+        final fun component1(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Unmark.component1|component1(){}[0]
+        final fun component2(): kotlin/Boolean // com.xemantic.markanywhere/SemanticEvent.Unmark.component2|component2(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/Boolean = ...): com.xemantic.markanywhere/SemanticEvent.Unmark // com.xemantic.markanywhere/SemanticEvent.Unmark.copy|copy(kotlin.String;kotlin.Boolean){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere/SemanticEvent.Unmark.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere/SemanticEvent.Unmark.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere/SemanticEvent.Unmark.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.xemantic.markanywhere/SemanticEvent.Unmark> { // com.xemantic.markanywhere/SemanticEvent.Unmark.$serializer|null[0]
+            final val descriptor // com.xemantic.markanywhere/SemanticEvent.Unmark.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.xemantic.markanywhere/SemanticEvent.Unmark.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.xemantic.markanywhere/SemanticEvent.Unmark.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): com.xemantic.markanywhere/SemanticEvent.Unmark // com.xemantic.markanywhere/SemanticEvent.Unmark.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, com.xemantic.markanywhere/SemanticEvent.Unmark) // com.xemantic.markanywhere/SemanticEvent.Unmark.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.xemantic.markanywhere.SemanticEvent.Unmark){}[0]
+        }
+
+        final object Companion { // com.xemantic.markanywhere/SemanticEvent.Unmark.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<com.xemantic.markanywhere/SemanticEvent.Unmark> // com.xemantic.markanywhere/SemanticEvent.Unmark.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.xemantic.markanywhere/SemanticEvent.Companion|null[0]
+        final fun fromJson(kotlin/String): com.xemantic.markanywhere/SemanticEvent // com.xemantic.markanywhere/SemanticEvent.Companion.fromJson|fromJson(kotlin.String){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere/SemanticEvent.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.xemantic.markanywhere/SemanticEvent.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+final val com.xemantic.markanywhere/markanywhereJson // com.xemantic.markanywhere/markanywhereJson|{}markanywhereJson[0]
+    final fun <get-markanywhereJson>(): kotlinx.serialization.json/Json // com.xemantic.markanywhere/markanywhereJson.<get-markanywhereJson>|<get-markanywhereJson>(){}[0]
+
+final fun (com.xemantic.markanywhere/SemanticEvent).com.xemantic.markanywhere/toJson(): kotlin/String // com.xemantic.markanywhere/toJson|toJson@com.xemantic.markanywhere.SemanticEvent(){}[0]
+final fun (kotlin.collections/Iterable<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere/textContent(): kotlin/String // com.xemantic.markanywhere/textContent|textContent@kotlin.collections.Iterable<com.xemantic.markanywhere.SemanticEvent>(){}[0]

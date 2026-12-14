@@ -112,19 +112,20 @@ then apply the staged changes with:
 
 ## Public API dumps
 
-Every module keeps a checked-in dump of its public API under `<module>/api/`.
-The `build` task verifies the sources against it (`apiCheck`),
+Every module keeps a checked-in dump of its public API under `<module>/api/`:
+`<module>.api` for the JVM target and `<module>.klib.api` for all the other targets.
+A full build (`-PdevBuild=false`, as CI runs it) verifies the sources against them (`checkKotlinAbi`, part of `check`),
 so an unintended change to the published API surface fails the build.
 
 After an intentional API change, regenerate the dumps and commit them:
 
 ```shell
-./gradlew apiDump
+./gradlew -PdevBuild=false updateKotlinAbi
 ```
 
 > [!NOTE]
-> The dumps are produced from the JVM target,
-> so `markanywhere-js` — which declares no JVM target — has none.
+> A dev build declares only a subset of the targets the klib dump covers,
+> so ABI validation is off there — a local `./gradlew build` does not catch an API change.
 
 ## Documentation conventions
 
