@@ -566,6 +566,149 @@ class SimplifyHtmlTest {
     }
 
     @Test
+    fun `should keep a skip link target with a negative tabindex when keeping fragment targets`() = runTest {
+        // given - `tabindex="-1"` takes the anchor out of the tab order and only
+        // lets the skip link move focus to it (issue #196); an invalid tabindex
+        // makes nothing focusable at all
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a"("id" to "main-content", "tabindex" to "-1") { }
+                "a"("id" to "x", "tabindex" to "x") { }
+                "a"("id" to "z", "tabindex" to " +0") { +"z" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepFragmentTargets = true)
+
+        // then - only a tabbable anchor is a scripted control
+        output sameAs semanticEvents {
+            "p" {
+                tag("a", "id" to "main-content") { }
+                tag("a", "id" to "x") { }
+                +"z"
+            }
+        }
+    }
+
+    @Test
+    fun `should unwrap an a without href the capture found actionable even when keeping fragment targets`() = runTest {
+        // given - a scripted toggle wired with `addEventListener`: no markup
+        // gives it away, but the capture's ref does, even when the caller did
+        // not keep the ref (issue #196)
+        val input = semanticEvents(tagged = true) {
+            "p" { "a"("id" to "menu-toggle", AccessibilityAnnotations.REF to "12") { +"Menu" } }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepFragmentTargets = true)
+
+        // then
+        output sameAs semanticEvents {
+            "p" { +"Menu" }
+        }
+    }
+
+    @Test
+    fun `should keep a fragment target whose role names no ARIA role`() = runTest {
+        // given - a browser skips a token naming no role, so `role="bogus"` is
+        // no role at all, while a recognised one is a scripted control
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a"("id" to "a", "role" to "bogus") { +"a" }
+                "a"("id" to "b", "role" to "bogus BUTTON") { +"b" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepFragmentTargets = true)
+
+        // then
+        output sameAs semanticEvents {
+            "p" {
+                tag("a", "id" to "a") { +"a" }
+                +"b"
+            }
+        }
+    }
+
+    @Test
+    fun `should keep a fragment target whose on attribute is no event handler`() = runTest {
+        // given - `only` and `onboarding-step` merely start with "on"; an event
+        // handler is matched by name, ASCII case-insensitively
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a"("id" to "a", "only" to "") { +"a" }
+                "a"("id" to "b", "onboarding-step" to "2") { +"b" }
+                "a"("id" to "c", "OnMouseOver" to "hl()") { +"c" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepFragmentTargets = true)
+
+        // then
+        output sameAs semanticEvents {
+            "p" {
+                tag("a", "id" to "a") { +"a" }
+                tag("a", "id" to "b") { +"b" }
+                +"c"
+            }
+        }
+    }
+
+    @Test
+    fun `should keep the name of an a kept by another rule when keeping fragment targets`() = runTest {
+        // given - the earlier branches keep an anchor for other reasons, and
+        // its `name` is still a target (issue #196)
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a"("name" to "intro", "data-x" to "7") { +"a" }
+                "a"("name" to "more", AccessibilityAnnotations.REF to "5") { +"b" }
+                "a"("name" to "sec2", "href" to "/x") { +"c" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(
+            keepAttributes = setOf("data-x", AccessibilityAnnotations.REF),
+            keepFragmentTargets = true,
+        )
+
+        // then
+        output sameAs semanticEvents {
+            "p" {
+                tag("a", "name" to "intro", "data-x" to "7") { +"a" }
+                "a"("name" to "more", AccessibilityAnnotations.REF to "5") { +"b" }
+                "a"("href" to "/x", "name" to "sec2") { +"c" }
+            }
+        }
+    }
+
+    @Test
+    fun `should drop the name of an a kept by another rule by default`() = runTest {
+        // given - the default output is unchanged by issue #196: a raw `<a>`
+        // the Markdown renderer emits would carry the `name` along
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a"("name" to "intro", "data-x" to "7") { +"a" }
+                "a"("name" to "sec2", "href" to "/x") { +"c" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepAttributes = setOf("data-x"))
+
+        // then
+        output sameAs semanticEvents {
+            "p" {
+                tag("a", "data-x" to "7") { +"a" }
+                "a"("href" to "/x") { +"c" }
+            }
+        }
+    }
+
+    @Test
     fun `should keep a fragment target in the rendered HTML when asked to`() = runTest {
         // given
         val input = semanticEvents(tagged = true) {

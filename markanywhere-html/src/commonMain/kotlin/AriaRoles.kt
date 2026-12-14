@@ -156,11 +156,38 @@ private val EDITING_HOST_VALUES = setOf("", "true", "plaintext-only")
  * follows is ignored, so `"1.5"` is `1`. A `tabindex` only matters as valid
  * or not, so the value itself is never needed.
  */
-private fun String.isHtmlInteger(): Boolean {
+private fun String.isHtmlInteger(): Boolean = htmlIntegerSign() != null
+
+/**
+ * Whether a `tabindex` puts this element in the sequential focus order: it
+ * reads as an integer (the rules of [isHtmlInteger]) that is not negative.
+ * A negative one (the skip-link target's `tabindex="-1"`) makes the element
+ * focusable by script or a fragment link alone, never by Tab.
+ */
+internal fun Mark.isTabbableByTabindex(): Boolean =
+    this["tabindex"]?.htmlIntegerSign()?.let { it >= 0 } == true
+
+/**
+ * The sign (`-1`, `0` or `1`) of the integer the HTML rules for parsing
+ * integers read here, or `null` when they read none — only the sign, so a
+ * value of any length cannot overflow.
+ */
+private fun String.htmlIntegerSign(): Int? {
     var index = indexOfFirst { !it.isHtmlWhitespace() }
-    if (index < 0) return false
-    if (this[index] == '-' || this[index] == '+') index++
-    return index < length && this[index] in '0'..'9'
+    if (index < 0) return null
+    val negative = this[index] == '-'
+    if (negative || this[index] == '+') index++
+    if (index >= length || this[index] !in '0'..'9') return null
+    var zero = true
+    while (index < length && this[index] in '0'..'9') {
+        if (this[index] != '0') zero = false
+        index++
+    }
+    return when {
+        zero -> 0
+        negative -> -1
+        else -> 1
+    }
 }
 
 /**
