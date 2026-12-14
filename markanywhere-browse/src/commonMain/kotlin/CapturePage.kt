@@ -52,11 +52,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private const val ELEMENT_NODE = 1
 private const val TEXT_NODE = 3
@@ -170,24 +173,75 @@ internal suspend fun Tab.capturePage(
  * would not hold a mask lifted by CSS alone (`:focus`, a media query, an
  * animation) either, and a page lifting the mask is about to show the value
  * on screen anyway.
+ *
+ * This drives CDP domain state it does not own (issue #185), so only one
+ * capture at a time may drive the tab, and nothing else may rely on that
+ * state across it — today only [PageSession] drives a tab:
+ * - `DOM.getDocument` enables the DOM agent if it was off and **invalidates
+ *   every node id** handed out before it (kdriver itself calls it throughout,
+ *   so its own element handles re-resolve anyway);
+ * - `CSS.enable` / `CSS.disable` are not reference-counted and CDP reports no
+ *   "enabled" state to restore, so `CSS.disable` runs unconditionally: a
+ *   caller that had enabled the CSS domain for its own use (forced pseudo
+ *   states, say) loses it after a dump, and two overlapping captures on one
+ *   tab make each other's style reads fail — fail-closed, every hidden masked
+ *   reader then redacted.
  */
-private suspend fun Tab.maskedControls(backendNodeIds: List<Int>): Set<Int> {
+private suspend fun Tab.maskedControls(backendNodeIds: List<Int>): Set<Int> = readMaskedControls(
+    backendNodeIds = backendNodeIds,
+    // a node id exists only below a document the DOM agent handed out
+    prepareDom = { dom.getDocument(depth = 0) },
+    enableCss = { css.enable() },
+    disableCss = { css.disable() },
+    pushNodes = { ids -> dom.pushNodesByBackendIdsToFrontend(ids).nodeIds },
+    isMaskingNode = { nodeId -> isMaskingComputedStyle(css.getComputedStyleForNode(nodeId).computedStyle) },
+)
+
+/**
+ * How long [readMaskedControls] waits for `CSS.enable`, which Blink may answer
+ * only after loading the content of every stylesheet: one still in flight
+ * would otherwise stall the dump without anything throwing.
+ */
+internal val CSS_ENABLE_TIMEOUT: Duration = 10.seconds
+
+/**
+ * The protocol of [maskedControls], separated from CDP so it can be exercised
+ * without a browser: [prepareDom], then [enableCss] bounded by
+ * [cssEnableTimeout], one batched [pushNodes] for every id (`0` for a node
+ * gone since the snapshot, which counts as masked), then [isMaskingNode] for
+ * each pushed node concurrently, and [disableCss] at the end whatever
+ * happened. Fails closed: a timeout or a failure of anything but a single
+ * node's style read reports every control masked, a failed style read just
+ * that control.
+ */
+internal suspend fun readMaskedControls(
+    backendNodeIds: List<Int>,
+    prepareDom: suspend () -> Unit,
+    enableCss: suspend () -> Unit,
+    disableCss: suspend () -> Unit,
+    pushNodes: suspend (backendNodeIds: List<Int>) -> List<Int>,
+    isMaskingNode: suspend (nodeId: Int) -> Boolean,
+    cssEnableTimeout: Duration = CSS_ENABLE_TIMEOUT,
+): Set<Int> {
     if (backendNodeIds.isEmpty()) return emptySet()
+    val all = backendNodeIds.toSet()
     return try {
-        // a node id exists only below a document the DOM agent handed out
-        dom.getDocument(depth = 0)
-        css.enable()
+        prepareDom()
         try {
+            withTimeoutOrNull(cssEnableTimeout) { enableCss() } ?: return all
+            val nodeIds = pushNodes(backendNodeIds)
+            // a reply not aligned with the request cannot be read safely
+            if (nodeIds.size != backendNodeIds.size) return all
             coroutineScope {
-                backendNodeIds
-                    .map { id -> async { id.takeIf { isMaskingTextSecurityOrUnknown(it) } } }
+                backendNodeIds.zip(nodeIds)
+                    .map { (id, nodeId) -> async { id.takeIf { isMaskingNodeOrUnknown(nodeId, isMaskingNode) } } }
                     .awaitAll()
                     .filterNotNullTo(mutableSetOf())
             }
         } finally {
             withContext(NonCancellable) {
                 try {
-                    css.disable()
+                    disableCss()
                 } catch (_: Exception) {
                     // an agent left enabled costs only its events; the capture stands
                 }
@@ -196,14 +250,16 @@ private suspend fun Tab.maskedControls(backendNodeIds: List<Int>): Set<Int> {
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        backendNodeIds.toSet()
+        all
     }
 }
 
-private suspend fun Tab.isMaskingTextSecurityOrUnknown(backendNodeId: Int): Boolean = try {
-    val nodeId = dom.pushNodesByBackendIdsToFrontend(listOf(backendNodeId)).nodeIds.single()
+private suspend fun isMaskingNodeOrUnknown(
+    nodeId: Int,
+    isMaskingNode: suspend (nodeId: Int) -> Boolean,
+): Boolean = try {
     // 0: no such node any more
-    nodeId == 0 || isMaskingComputedStyle(css.getComputedStyleForNode(nodeId).computedStyle)
+    nodeId == 0 || isMaskingNode(nodeId)
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
