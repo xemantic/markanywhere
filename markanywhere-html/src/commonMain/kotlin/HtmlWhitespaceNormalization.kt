@@ -169,9 +169,11 @@ public fun Flow<SemanticEvent>.dropHtmlStructuralWhitespace(): Flow<SemanticEven
 
             is Mark -> {
                 val display = displays.open(event)
-                // A generic element [simplifyHtml] keeps only for its ref is
-                // written as a raw inline tag, whatever its display (#169).
-                val inline = event.isKeptForItsRef() || event.isInlineLevel(display)
+                // A generic element [simplifyHtml] keeps only for its ref, or
+                // an inline one it keeps, is written as a raw inline tag
+                // whatever its display (#169, #205).
+                val inline = event.isKeptForItsRef() || event.isWrittenInline() ||
+                    event.isInlineLevel(display)
                 val opensPreserve = preserveFrom < 0 && event.isPreserveRegion()
                 // Strip the display annotation we consumed (and the capture
                 // format saying how to read it) so it can't leak into the
@@ -302,6 +304,12 @@ private fun SemanticEvent.Mark.isInlineLevel(display: CapturedDisplay): Boolean 
 // flex row, issue #169). A block-wrapping link, which the renderer spills to a
 // raw block `<a>` tag, gets its block separation from the block inside it.
 private val MARKDOWN_INLINE_SPANS = MARKDOWN_EMPHASIS + setOf("code", "a", "img")
+
+// An inline element kept by [simplifyHtml] which the Markdown renderer does not
+// lay out as a block-level tag (a `<button>` it does, a `<time>` it does not).
+// A void element is content, read by its display like before.
+private fun SemanticEvent.Mark.isWrittenInline(): Boolean =
+    isKeptInlineElement() && name !in LINK_BLOCK_CONTENT_TAGS && name !in HTML_VOID_ELEMENTS
 
 private fun SemanticEvent.Mark.isKeptForItsRef(): Boolean =
     AccessibilityAnnotations.REF in attributes && name != "body" && isGenericContainer()
