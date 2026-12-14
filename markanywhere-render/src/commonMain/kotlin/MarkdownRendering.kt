@@ -280,9 +280,11 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     // joins the line instead of leaving the heading empty above it.
     // In a blockquote the parser detects no HTML block, so no raw tag there is
     // block-level: a closing tag alone on its line would be read as literal
-    // text after the opening one closed at its own line end (issue #201).
+    // text after the opening one closed at its own line end (issue #201) —
+    // except a tag the parser drops mid-line with the rest of its line.
     fun rendersAsBlockTag(name: String): Boolean {
-        if (inLabel() || blockStack.any { it == Blockquote }) return false
+        if (inLabel()) return false
+        if (name !in INLINE_DROPPED_TAGS && blockStack.any { it == Blockquote }) return false
         val block = name in BLOCK_TAGGED_ELEMENTS ||
             ((name in HTML_VOID_ELEMENTS || name == "a") && atLineStart)
         return block && !(name in HEADING_INLINE_TAGS && onHeadingLine())
@@ -1222,11 +1224,43 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         // emphasis ("including inside other inline spans", GFM
         // table example 200). Structural pipes are emitted
         // outside this buffer, so escaping it wholesale is safe.
-        val content = labelBuffers.removeLast().toString()
-        out(content.replace("|", "\\|"))
+        val content = labelBuffers.removeLast().toString().replace("|", "\\|")
+        out(content)
         out(" |")
         // Empty padding cells for a colspan > 1.
         repeat(cell.colspan - 1) { out("  |") }
+        (blockStack.lastOrNull { it is TableRow } as? TableRow)
+            ?.cells?.add(RowCell(content, cell.colspan, cell.implicit))
+    }
+
+    // The text of a body row whose implicit cells (content found outside any
+    // cell) would make it wider than the header, which the parser cuts back
+    // to the header's width: each implicit cell is folded into the next cell,
+    // or the previous one at the row's end, until the row fits. Null when
+    // the row fits as it is.
+    fun foldedRowText(row: BlockFrame.TableRow, columnCount: Int): String? {
+        var width = row.cells.sumOf { it.colspan }
+        if (width <= columnCount || row.cells.none { it.implicit }) return null
+        val cells = row.cells.toMutableList()
+        while (width > columnCount) {
+            val i = cells.indexOfFirst { it.implicit }
+            if (i < 0 || cells.size == 1) break
+            val loose = cells.removeAt(i)
+            if (i < cells.size) {
+                cells[i] = cells[i].copy(content = loose.content + " " + cells[i].content)
+            } else {
+                cells[i - 1] = cells[i - 1].copy(content = cells[i - 1].content + " " + loose.content)
+            }
+            width -= loose.colspan
+        }
+        row.cellCount = width
+        return buildString {
+            +"|"
+            for (cell in cells) {
+                +" "; +cell.content; +" |"
+                repeat(cell.colspan - 1) { +"  |" }
+            }
+        }
     }
 
     // Emit a captured table row. An empty row (a layout spacer) is dropped.
@@ -1257,7 +1291,8 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
             }
         } else {
             ensureLineStart()
-            out(buildPrefix(consumeMarker = true)); out(rowText)
+            out(buildPrefix(consumeMarker = true))
+            out(table?.let { foldedRowText(row, it.columnCount) } ?: rowText)
             // The parser pads a short row to the header's column count, so
             // the next render would write the empty cells anyway.
             repeat((table?.columnCount ?: 0) - row.cellCount) { out("  |") }
@@ -1990,7 +2025,11 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
             }
             return
         }
-        if (event is Mark && event.name in MARKDOWN_BLOCK_CONTENT_TAGS) {
+        // Only a block that starts here: in a blockquote a `<button>` stays
+        // inline (see rendersAsBlockTag), and so does the tag around it.
+        if (event is Mark && event.name in MARKDOWN_BLOCK_CONTENT_TAGS &&
+            (event.name !in BLOCK_TAGGED_ELEMENTS || rendersAsBlockTag(event.name))
+        ) {
             heldRawInline = null
             process(held.first(), wrapsBlock = true)
             for (i in 1 until held.size) route(held[i])
@@ -2049,6 +2088,10 @@ public suspend fun Flow<SemanticEvent>.renderMarkdown(): String =
 private const val BLOCK_NONE = 0
 private const val BLOCK_TAG = 1
 private const val BLOCK_MARKDOWN = 2
+
+// A closed table cell of a row: its written [content], for folding an
+// [implicit] cell into a neighbour (see foldedRowText).
+private data class RowCell(val content: String, val colspan: Int, val implicit: Boolean)
 
 // An emphasis opener held until the first event that is not an em looked
 // through (see openPendingInline): the mark's
@@ -2136,7 +2179,8 @@ private sealed interface BlockFrame {
     class TableRow(
         val buffer: StringBuilder = StringBuilder(),
         var cellCount: Int = 0,
-        var hadHeaderCell: Boolean = false
+        var hadHeaderCell: Boolean = false,
+        val cells: MutableList<RowCell> = mutableListOf()
     ) : BlockFrame
     // An implicit cell holds content found directly in a row, outside any
     // cell (see processEvent).
@@ -2162,6 +2206,13 @@ private val HELD_RAW_INLINE_TAGS = setOf(
 // Raw tags whose text content, indentation included, is kept as written.
 private val VERBATIM_RAW_TAGS = setOf("pre", "textarea", "code", "listing", "xmp", "plaintext") +
     HTML_RAW_TEXT_ELEMENTS
+
+// Raw tags the parser drops mid-line together with the rest of their line
+// (its `INLINE_DISALLOWED_TAGS`).
+private val INLINE_DROPPED_TAGS = setOf(
+    "title", "textarea", "style", "xmp",
+    "noembed", "noframes", "script", "plaintext", "iframe"
+)
 
 private val BLOCK_LEVEL_MARK_NAMES = setOf(
     "h1", "h2", "h3", "h4", "h5", "h6",

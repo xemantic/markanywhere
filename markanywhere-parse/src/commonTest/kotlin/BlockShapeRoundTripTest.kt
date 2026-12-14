@@ -16,6 +16,7 @@
 
 package com.xemantic.markanywhere.parse
 
+import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.sameAs
 import com.xemantic.markanywhere.SemanticEvent
 import com.xemantic.markanywhere.flow.mergeAdjacentText
@@ -35,15 +36,17 @@ import kotlin.test.Test
 class BlockShapeRoundTripTest {
 
     // Renders [events], checks the Markdown and that it is a fixpoint of
-    // parse → render.
+    // parse → render, over two more renders.
     private suspend fun assertFixpoint(events: Flow<SemanticEvent>, expected: String) {
         // when
         val markdown = events.renderMarkdown()
         val reRendered = flowOf(markdown).parse().renderMarkdown()
+        val reRenderedAgain = flowOf(reRendered).parse().renderMarkdown()
 
         // then
         markdown sameAs expected
         reRendered sameAs markdown
+        reRenderedAgain sameAs markdown
     }
 
     @Test
@@ -101,7 +104,7 @@ class BlockShapeRoundTripTest {
     }
 
     @Test
-    fun `DIVERGENCE - should lose the closing tag of a button wrapping a paragraph inside a blockquote`() = runTest {
+    fun `DIVERGENCE - should empty a button wrapping a paragraph inside a blockquote and leave its closing tag as literal text`() = runTest {
         // given - no raw tag can wrap a block in a blockquote: the parser
         // closes inline HTML at the line end, so the closing tag is literal
         // text on re-parse; it stays literal from then on
@@ -297,6 +300,158 @@ class BlockShapeRoundTripTest {
                 | A | Inbox <b>new</b> | B | end |
                 | C | D | E | F |
             """.trimIndent()
+        )
+    }
+
+    @Test
+    fun `should fold content directly in a body row into the next cell when the row would outgrow the header`() = runTest {
+        // given - a header row of `th` cells and a label directly in each body
+        // row: a cell of its own would make the row wider than the header,
+        // and the parser drops a row's cells past the header's count
+        assertFixpoint(
+            semanticEvents {
+                "table" {
+                    "tr" {
+                        "th" { +"A" }
+                        "th" { +"B" }
+                    }
+                    "tr" {
+                        +"Inbox"
+                        "td" { +"a" }
+                        "td" { +"b" }
+                    }
+                }
+            },
+            """
+                | A | B |
+                | --- | --- |
+                | Inbox a | b |
+            """.trimIndent()
+        )
+    }
+
+    @Test
+    fun `should fold content directly in a body row into the previous cell when it ends the row`() = runTest {
+        assertFixpoint(
+            semanticEvents {
+                "table" {
+                    "tr" {
+                        "td" { +"C" }
+                        "td" { +"D" }
+                    }
+                    "tr" {
+                        "td" { +"a" }
+                        "td" { +"b" }
+                        +"end"
+                    }
+                }
+            },
+            """
+                |  |  |
+                | --- | --- |
+                | C | D |
+                | a | b end |
+            """.trimIndent()
+        )
+    }
+
+    @Test
+    fun `should fold content between the cells of a body row into the next cell`() = runTest {
+        assertFixpoint(
+            semanticEvents {
+                "table" {
+                    "tr" {
+                        "td" { +"C" }
+                        "td" { +"D" }
+                    }
+                    "tr" {
+                        "td" { +"A" }
+                        +"Inbox"
+                        "td" { +"B" }
+                    }
+                }
+            },
+            """
+                |  |  |
+                | --- | --- |
+                | C | D |
+                | A | Inbox B |
+            """.trimIndent()
+        )
+    }
+
+    @Test
+    fun `should keep a textarea inside a blockquote on lines of its own`() = runTest {
+        // given - the parser drops a textarea tag and the rest of its line
+        // mid-line, so it must not be written inline
+        val events = semanticEvents { "blockquote" { tag("textarea") { +"line1\nline2" } } }
+
+        // when
+        val markdown = events.renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+        val reRenderedAgain = flowOf(reRendered).parse().renderMarkdown()
+
+        // then
+        assert("line1" in reRenderedAgain && "line2" in reRenderedAgain)
+        reRenderedAgain sameAs reRendered
+    }
+
+    @Test
+    fun `should keep a one-line textarea inside a blockquote`() = runTest {
+        // given
+        val events = semanticEvents { "blockquote" { tag("textarea") { +"note" } } }
+
+        // when
+        val markdown = events.renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+        val reRenderedAgain = flowOf(reRendered).parse().renderMarkdown()
+
+        // then
+        assert("note" in reRenderedAgain)
+        reRenderedAgain sameAs reRendered
+    }
+
+    @Test
+    fun `DIVERGENCE - should lose an iframe inside a blockquote`() = runTest {
+        // given - the parser detects no HTML block in a blockquote and drops
+        // an iframe mid-line with the rest of its line; written block-level,
+        // as outside a blockquote, only its closing tag survives as text
+        val events = semanticEvents { "blockquote" { tag("iframe", "src" to "https://example.com/") { } } }
+
+        // when
+        val markdown = events.renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+        val reRenderedAgain = flowOf(reRendered).parse().renderMarkdown()
+
+        // then
+        reRendered.divergenceFrom(markdown) sameAs """
+            --- expected
+            +++ actual
+            @@
+            ->
+            -> <iframe src="https://example.com/">
+            -> </iframe>
+            \ No newline at end of file
+            +> \</iframe>
+            \ No newline at end of file
+        """.trimIndent()
+        reRenderedAgain sameAs reRendered
+    }
+
+    @Test
+    fun `should write bold text with a button inside a blockquote inline`() = runTest {
+        assertFixpoint(
+            semanticEvents {
+                "blockquote" {
+                    "p" {
+                        tag("b") {
+                            +"Click "
+                            tag("button") { +"Go" }
+                        }
+                    }
+                }
+            },
+            "> <b>Click <button>Go</button></b>"
         )
     }
 
