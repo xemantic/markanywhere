@@ -789,6 +789,8 @@ private fun decodeEntities(s: String): String {
 }
 
 // Strict custom markup tagname: namespace:name where each segment is letter then letters/digits/dashes.
+// The Markdown renderer keeps a copy (`isCustomMarkupOpenTag`), pinned to this one by
+// `PlainTextEscapingRoundTripTest`.
 private val CUSTOM_MARKUP_TAGNAME = Regex("^[a-zA-Z][a-zA-Z0-9-]*:[a-zA-Z][a-zA-Z0-9-]*$")
 
 // Block-level elements that should NOT be converted to inline Mark/Unmark events

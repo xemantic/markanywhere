@@ -1140,7 +1140,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         // Custom markup opening a block outside a list item is read back raw
         // for certain — in a blockquote too; in a list item or continuing a
         // paragraph it is Markdown.
-        val custom = ':' in event.name
+        val custom = isCustomMarkupOpenTag(event.name, event.attributes)
         val blockName = custom || event.name.lowercase() in HTML_BLOCK_START_TAGS
         val rawCertain = custom && startsLine && blockStart && !inItem
         // An HTML block's text is raw up to its first blank line (rawUntilBlank),
@@ -2270,6 +2270,11 @@ private fun escapeLeadingBlockMarker(
         }
         '-', '*', '_' -> {
             if (isThematicBreak(line)) return line.escapeCharAt(0, entities)
+            // A run the next event continues (`--` + `-`, `_ _` + ` _`) may
+            // still become a break — known only past that one char, so escape.
+            if ((next == c || next == ' ' || next == '\t') && line.all { it == c || it == ' ' || it == '\t' }) {
+                return line.escapeCharAt(0, entities)
+            }
             // `_` is never a bullet; `-`/`*` are when followed by a space/EOL.
             if (c != '_' && (line.length == 1 || line[1] == ' ' || line[1] == '\t')) {
                 return line.escapeCharAt(0, entities)
@@ -2354,6 +2359,17 @@ private fun isHtmlBlockOpenTag(name: String, attributes: Map<String, String>): B
     }
     return true
 }
+
+// Whether the open tag renderOpenTag writes for [name] and [attributes] is one
+// the parser reads as custom markup (`parseCustomMarkupOpeningTag` in
+// `MarkanywhereParser.kt`): a `ns:name` tag name matching its
+// `CUSTOM_MARKUP_TAGNAME`, the open tag on one line. The two modules share no
+// home for the rule, so `PlainTextEscapingRoundTripTest` in
+// `markanywhere-parse` pins this copy to the parser.
+private fun isCustomMarkupOpenTag(name: String, attributes: Map<String, String>): Boolean =
+    CUSTOM_MARKUP_TAG_NAME.matches(name) && attributes.values.none { '\n' in it || '\r' in it }
+
+private val CUSTOM_MARKUP_TAG_NAME = Regex("^[a-zA-Z][a-zA-Z0-9-]*:[a-zA-Z][a-zA-Z0-9-]*$")
 
 private fun String.escapeAttrTo(out: Appendable) {
     with(out) {

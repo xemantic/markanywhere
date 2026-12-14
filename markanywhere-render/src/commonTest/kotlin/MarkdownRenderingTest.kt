@@ -1584,6 +1584,58 @@ class MarkdownRenderingTest {
     }
 
     @Test
+    fun `should escape a thematic break split across text events`() = runTest {
+        // given — the next event continues the marker run, so the line is
+        // known only one char past the held text: escape it as a break.
+        val flow = semanticEvents { "p" { +"--"; +"-" } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "\\---"
+    }
+
+    @Test
+    fun `should escape a spaced thematic break split across text events`() = runTest {
+        // given
+        val flow = semanticEvents { "p" { +"_ _"; +" _" } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "\\_ _ _"
+    }
+
+    @Test
+    fun `should escape the text of a tag outside the custom markup tag name rule`() = runTest {
+        // given — the parser opens custom markup only for `ns:name`, each a
+        // letter then letters, digits and `-`: these tags are paragraph text.
+        for (name in listOf("x:foo_bar", "a:b:c")) {
+            val flow = semanticEvents { tag(name) { +"\na*b*c\n" } }
+
+            // when
+            val markdown = flow.renderMarkdown()
+
+            // then
+            markdown sameAs "<$name>\na\\*b\\*c\n</$name>"
+        }
+    }
+
+    @Test
+    fun `should escape the text of custom markup with a line break in an attribute value`() = runTest {
+        // given — the parser reads custom markup only from an open tag on one line
+        val flow = semanticEvents { tag("x:think", "a" to "1\n2") { +"\na*b*c\n" } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "<x:think a=\"1\n2\">\na\\*b\\*c\n</x:think>"
+    }
+
+    @Test
     fun `should not escape a marker that is not at the line start`() = runTest {
         // given — the marker characters appear mid-line, where they are plain
         // text and must not be escaped.
