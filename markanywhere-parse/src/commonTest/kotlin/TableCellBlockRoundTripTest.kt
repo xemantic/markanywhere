@@ -143,4 +143,84 @@ class TableCellBlockRoundTripTest {
         assertCellFixpoint("[l<br>m](u)") { "a"("href" to "u") { "p" { +"l" }; "p" { +"m" } } }
     }
 
+    @Test
+    fun `should round-trip code with line breaks in a table cell`() = runTest {
+        assertCellFixpoint("`a b`") { "code" { +"a\nb" } }
+        assertCellFixpoint("`x = 1 `") { "pre" { "code" { +"x = 1\n" } } }
+        assertCellFixpoint("``` `a`` b ```") { "code" { +"`a``\nb" } }
+    }
+
+    @Test
+    fun `should pad code in a table cell for the line breaks it writes as spaces`() = runTest {
+        // given — the padding is chosen for ` a `, as in a paragraph; the
+        // code span then re-parses as a paragraph's does, see the N=1 strip
+        // rule divergence of the parser
+        val events = tableWithCell { "code" { +" a\n" } }
+
+        // when
+        val markdown = events.renderMarkdown()
+
+        // then
+        markdown sameAs cellRow("`  a  `")
+    }
+
+    @Test
+    fun `should round-trip emphasis starting with a line break in a table cell`() = runTest {
+        assertCellFixpoint("x<em><br>y</em>") { +"x"; "em" { "br" { }; +"y" } }
+    }
+
+    @Test
+    fun `should round-trip a character reference split by a block boundary in a table cell`() = runTest {
+        assertCellFixpoint("a&<br>lt;") { "p" { +"a&" }; "p" { +"lt;" } }
+    }
+
+    @Test
+    fun `should count a line break next to a block boundary once in a table cell`() = runTest {
+        assertCellFixpoint("a<br>b") { "p" { +"a"; "br" { } }; "p" { +"b" } }
+        assertCellFixpoint("a<br>- x") { +"a"; "br" { }; "ul" { "li" { +"x" } } }
+        assertCellFixpoint("a<br><br>b") { +"a"; "br" { }; "br" { }; +"b" }
+    }
+
+    @Test
+    fun `should not write a line break at the edges of a table cell`() = runTest {
+        assertCellFixpoint("a") { "br" { }; "p" { +"a"; "br" { } } }
+    }
+
+    @Test
+    fun `should write only the marker of the nested item of an item holding a nested list`() = runTest {
+        assertCellFixpoint("- x") { "ul" { "li" { "ul" { "li" { +"x" } } } } }
+    }
+
+    @Test
+    fun `should round-trip a table with block cells in a list item`() = runTest {
+        // given
+        val events = semanticEvents {
+            "ul" {
+                "li" {
+                    "p" { +"item" }
+                    "table" {
+                        "thead" { "tr" { "th" { +"A" } } }
+                        "tbody" { "tr" { "td" { "p" { +"a" }; "p" { +"b" } } } }
+                    }
+                }
+            }
+        }
+
+        // when
+        val once = events.renderMarkdown()
+        val twice = flowOf(once).parse().renderMarkdown()
+        val thrice = flowOf(twice).parse().renderMarkdown()
+
+        // then
+        once sameAs """
+            - item
+
+              | A |
+              | --- |
+              | a<br>b |
+        """.trimIndent()
+        twice sameAs once
+        thrice sameAs twice
+    }
+
 }

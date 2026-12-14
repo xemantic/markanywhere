@@ -2428,6 +2428,32 @@ class MarkdownRenderingTest {
     }
 
     @Test
+    fun `should separate a table from the text of its list item with a blank line`() = runTest {
+        // given — a table never interrupts a paragraph, so without the blank
+        // line it re-parses as the item's text
+        val flow = semanticEvents {
+            "ul" {
+                "li" {
+                    "p" { +"item" }
+                    "table" { "thead" { "tr" { "th" { +"A" } } }; "tbody" { "tr" { "td" { +"a" } } } }
+                }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """
+            - item
+
+              | A |
+              | --- |
+              | a |
+        """.trimIndent()
+    }
+
+    @Test
     fun `should render nested table as inline single-line HTML`() = runTest {
         // given — Markdown has no nested-table syntax, so a table inside a
         // table cell must be emitted as raw inline HTML on the cell's single
