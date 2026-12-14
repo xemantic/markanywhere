@@ -1531,8 +1531,11 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                     if (blockStack.lastOrNull() is Pre) {
                         val info = fenceInfoString(event.attributes)
                         // A backtick fence's info string may not contain a
-                        // backtick (GFM §4.5), a tilde fence's may.
-                        preCodeFence = if ('`' in info) "~~~" else "```"
+                        // backtick (GFM §4.5), a tilde fence's may. The content
+                        // streams, so the fence cannot be sized against it; the
+                        // tilde one is a char longer than a plain `~~~`, which
+                        // would otherwise close it at a `~~~` content line.
+                        preCodeFence = if ('`' in info) "~~~~" else "```"
                         // Rebuild the container prefix when the fence opens a fresh
                         // line (e.g. the `<pre>` wrapped a heading before the
                         // `<code>`, so the heading's line-end left us at line start).

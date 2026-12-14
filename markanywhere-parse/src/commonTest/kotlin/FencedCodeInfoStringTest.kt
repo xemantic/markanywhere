@@ -24,6 +24,7 @@ import com.xemantic.markanywhere.flow.semanticEvents
 import com.xemantic.kotlin.test.sameAsHtml
 import com.xemantic.markanywhere.render.renderHtml
 import com.xemantic.markanywhere.render.renderMarkdown
+import com.xemantic.markanywhere.test.divergenceFrom
 import com.xemantic.markanywhere.test.sameAs
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flowOf
@@ -324,11 +325,60 @@ class FencedCodeInfoStringTest {
 
         // then
         once sameAs buildString {
-            +"~~~kotlin a`b\n"
+            +"~~~~kotlin a`b\n"
             +"x\n"
-            +"~~~"
+            +"~~~~"
         }
         flowOf(once).parse().renderMarkdown() sameAs once
+    }
+
+    @Test
+    fun `should keep a tilde fence closed past a three-tilde line in its content`() = runTest {
+        // given — a backtick in the info string needs a tilde fence, and the
+        //   streamed content cannot size it, so the renderer writes four tildes
+        val markdown = buildString {
+            +"~~~~js a`b\n"
+            +"~~~\n"
+            +"~~~~"
+        }
+
+        // when
+        val once = flowOf(markdown).parse().renderMarkdown()
+        val twice = flowOf(once).parse().renderMarkdown()
+        val thrice = flowOf(twice).parse().renderMarkdown()
+
+        // then
+        once sameAs markdown
+        twice sameAs once
+        thrice sameAs twice
+    }
+
+    @Test
+    fun `DIVERGENCE - should close a tilde fence early on a four-tilde line in its content`() = runTest {
+        // given — the renderer streams code content, so it cannot lengthen the
+        //   fence past a closer-shaped line it has not seen yet
+        val markdown = buildString {
+            +"~~~~~js a`b\n"
+            +"~~~~\n"
+            +"~~~~~"
+        }
+
+        // when
+        val rendered = flowOf(markdown).parse().renderMarkdown()
+
+        // then
+        rendered.divergenceFrom(markdown) sameAs """
+            --- expected
+            +++ actual
+            @@
+            -~~~~~js a`b
+            +~~~~js a`b
+             ~~~~
+            -~~~~~
+            \ No newline at end of file
+            +~~~~
+            \ No newline at end of file
+        """.trimIndent()
     }
 
 }

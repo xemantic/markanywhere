@@ -2033,7 +2033,8 @@ class MarkdownRenderingTest {
 
     @Test
     fun `should use a tilde fence when the info string contains a backtick`() = runTest {
-        // given — a backtick fence's info string may not contain a backtick (GFM §4.5)
+        // given — a backtick fence's info string may not contain a backtick (GFM §4.5);
+        //   four tildes, so a `~~~` line in the content does not close it
         val flow = semanticEvents {
             "pre" {
                 "code"("class" to "language-kotlin", "data-info" to "a`b") {
@@ -2047,9 +2048,9 @@ class MarkdownRenderingTest {
 
         // then
         markdown sameAs """
-            ~~~kotlin a`b
+            ~~~~kotlin a`b
             x
-            ~~~
+            ~~~~
         """.trimIndent()
     }
 

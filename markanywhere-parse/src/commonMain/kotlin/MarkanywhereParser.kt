@@ -341,26 +341,31 @@ private fun parseListMarker(line: String): ListMarker? {
 
 /**
  * Parsed opening fence of a GFM fenced code block (§4.5).
- * [language] is the first whitespace-delimited token of the info string (or null
- * if the info string is empty/whitespace-only); [info] is the rest of the info
- * string after it, trimmed (or null if there is none), kept uninterpreted.
+ * [infoString] is the raw source after the marker run; it is decoded only when
+ * [codeAttributes] is read, since [parseFenceOpen] also serves as a yes/no
+ * check run on every buffered char of a fence line.
  */
-private data class FenceOpen(
+private class FenceOpen(
     val marker: Char,        // '`' or '~'
     val length: Int,         // count of marker chars (≥3)
     val indent: Int,         // 0..3 leading spaces of the opening fence
-    val language: String?,
-    val info: String?
+    private val infoString: String
 ) {
     /**
-     * Attributes of the `code` mark: the language as a `language-…` class
-     * (CommonMark's convention) and the rest of the info string verbatim as
-     * `data-info` (issue #222), a valid HTML attribute no renderer has to strip.
+     * Attributes of the `code` mark: the first whitespace-delimited word of the
+     * info string as a `language-…` class (CommonMark's convention) and the
+     * rest, trimmed, verbatim as `data-info` (issue #222), a valid HTML
+     * attribute no renderer has to strip.
      */
     val codeAttributes: Map<String, String>
         get() = buildMap {
-            if (language != null) put("class", "language-$language")
-            if (info != null) put("data-info", info)
+            val trimmed = infoString.trim()
+            val wordEnd = trimmed.indexOfFirst { it == ' ' || it == '\t' }
+                .let { if (it < 0) trimmed.length else it }
+            val language = trimmed.substring(0, wordEnd)
+            if (language.isNotEmpty()) put("class", "language-${decodeEscapesAndEntities(language)}")
+            val rest = trimmed.substring(wordEnd).trim()
+            if (rest.isNotEmpty()) put("data-info", decodeEscapesAndEntities(rest))
         }
 }
 
@@ -383,16 +388,7 @@ private fun parseFenceOpen(line: String): FenceOpen? {
     if (length < 3) return null
     val info = line.substring(i)
     if (marker == '`' && '`' in info) return null
-    val trimmedInfo = info.trim()
-    val wordEnd = trimmedInfo.indexOfFirst { it == ' ' || it == '\t' }
-        .let { if (it < 0) trimmedInfo.length else it }
-    val language = trimmedInfo.substring(0, wordEnd)
-        .takeIf { it.isNotEmpty() }
-        ?.let(::decodeEscapesAndEntities)
-    val rest = trimmedInfo.substring(wordEnd).trim()
-        .takeIf { it.isNotEmpty() }
-        ?.let(::decodeEscapesAndEntities)
-    return FenceOpen(marker, length, indent, language, rest)
+    return FenceOpen(marker, length, indent, info)
 }
 
 /**
@@ -804,6 +800,12 @@ private fun decodeEntities(s: String): String {
     return out.toString()
 }
 
+// The longest entity body [tryDecodeEntityBody] accepts: a named reference,
+// or `#x` / `#` and the 6 hex / 7 decimal digits of a numeric one.
+private val MAX_ENTITY_BODY_LENGTH: Int by lazy {
+    maxOf(NAMED_ENTITIES.keys.maxOf { it.length }, "#x".length + 6, "#".length + 7)
+}
+
 /**
  * Decode backslash escapes and entity / numeric character references in [s]
  * in one left-to-right pass, as CommonMark does in an info string: an escaped
@@ -823,7 +825,12 @@ private fun decodeEscapesAndEntities(s: String): String {
             continue
         }
         if (c == '&') {
-            val semi = s.indexOf(';', i + 1)
+            // A `;` past the longest body the decoder accepts ends no
+            // reference, so the search is bounded — unbounded, a line of
+            // `&`s is quadratic.
+            var semi = -1
+            val searchEnd = minOf(s.length, i + 2 + MAX_ENTITY_BODY_LENGTH)
+            for (j in i + 1 until searchEnd) if (s[j] == ';') { semi = j; break }
             if (semi > i + 1) {
                 val decoded = tryDecodeEntityBody(s.substring(i + 1, semi))
                 if (decoded != null) {
