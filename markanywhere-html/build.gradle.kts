@@ -113,9 +113,22 @@ val generateDumpFixtures = tasks.register("generateDumpFixtures") {
             """.trimIndent()
         )
         sb.append('\n')
+        // two file names mapping to one property (`a-b.json`, `a_b.json`), or
+        // one mapping to the index below, would not compile — say why instead
+        val propertyFiles = jsonFiles.groupBy { fixturePropertyName(it.name) }
+        val collisions = propertyFiles.filter { (property, files) ->
+            files.size > 1 || property == "byFileName"
+        }
+        if (collisions.isNotEmpty()) throw GradleException(
+            "Dump fixture names collide as Kotlin properties: " +
+                collisions.entries.joinToString { (property, files) ->
+                    "$property <- ${files.joinToString { it.name }}"
+                }
+        )
         jsonFiles.forEach { file ->
             val content = file.readText()
-            sb.append("    /** Generated from `${file.name}` (${content.length} chars). */\n")
+            val commentName = file.name.replace("*/", "*\\/")
+            sb.append("    /** Generated from `$commentName` (${content.length} chars). */\n")
             sb.append("    val ${fixturePropertyName(file.name)}: String =\n        ")
             sb.append(content.toKotlinStringLiteral())
             sb.append("\n\n")
@@ -124,7 +137,7 @@ val generateDumpFixtures = tasks.register("generateDumpFixtures") {
         sb.append("    /** Every fixture, keyed by its file name. */\n")
         sb.append("    val byFileName: Map<String, String> by lazy {\n        mapOf(\n")
         jsonFiles.forEach { file ->
-            sb.append("            \"${file.name}\" to ${fixturePropertyName(file.name)},\n")
+            sb.append("            ${file.name.toKotlinStringLiteral()} to ${fixturePropertyName(file.name)},\n")
         }
         sb.append("        )\n    }\n\n")
         sb.append("}\n")

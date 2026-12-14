@@ -3869,6 +3869,84 @@ class SimplifyHtmlTest {
     }
 
     @Test
+    fun `should drop every placeholder url of embedded content as of an image`() = runTest {
+        // given - a `blob:` lives only in the captured page, a script or
+        // `about:` URL loads nothing: the same placeholders resolveLazyImages
+        // drops from an `<img>` (#198)
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "video"("src" to "blob:https://example.com/0f9a6c1e", "poster" to "p.jpg") { }
+                "iframe"("src" to "javascript:false", "title" to "Login") { }
+                "audio"("src" to "\tBLOB:https://example.com/1", "title" to "Podcast") { }
+                "embed"("src" to "chrome-extension://abc/viewer.pdf", "title" to "PDF") { }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("video", "poster" to "p.jpg") { }
+            tag("iframe", "title" to "Login") { }
+            tag("audio", "title" to "Podcast") { }
+            tag("embed", "title" to "PDF") { }
+        }
+    }
+
+    @Test
+    fun `should keep a srcdoc frame whose data src is overridden`() = runTest {
+        // given - `srcdoc` takes precedence over `src` and is same-origin, so
+        // the capture nests its document whatever the `data:` src says
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "iframe"("srcdoc" to "<p>Terms</p>", "src" to "data:text/html,x") {
+                    "html" {
+                        "head" { }
+                        "body" { "p" { +"Terms" } }
+                    }
+                }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("iframe") {
+                "p" { +"Terms" }
+            }
+        }
+    }
+
+    @Test
+    fun `should keep a frame whose placeholder source left a document nested`() = runTest {
+        // given - an `about:blank` or `javascript:` frame is same-origin, and a
+        // script writes its document, which the capture nests inside it
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "iframe"("src" to "about:blank") {
+                    "html" {
+                        "head" { }
+                        "body" { "p" { +"written by script" } }
+                    }
+                }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("iframe") {
+                "p" { +"written by script" }
+            }
+        }
+    }
+
+    @Test
     fun `should keep the data uri payload of embedded content when preserving graphics`() = runTest {
         // given - SvgMode.PRESERVE renders for a reader, who sees a poster
         // whatever its format, as it keeps a `data:` image

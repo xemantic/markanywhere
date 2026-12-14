@@ -19,6 +19,8 @@ package com.xemantic.markanywhere.html
 import com.xemantic.markanywhere.SemanticEvent
 import com.xemantic.markanywhere.SemanticEvent.Mark
 import com.xemantic.markanywhere.html.spec.asciiLowercase
+import com.xemantic.markanywhere.html.spec.isHtmlWhitespace
+import com.xemantic.markanywhere.html.spec.splitOnHtmlWhitespace
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -31,23 +33,27 @@ import kotlinx.coroutines.flow.flow
  * GIF — in `src` (or leave `src` out) until the image scrolls into view, and a
  * dump is taken without scrolling, so nearly every image below the fold would
  * otherwise render as `![alt](data:image/gif;base64,…)`: ~80 bytes of noise
- * and no image. A `src` that is missing, blank, a `data:` or `blob:` URI (the
- * latter meaningless outside the captured page), `about:blank`, a
- * `javascript:` URL or an empty host (`//:0`) is a placeholder — any other
+ * and no image. A `src` that names nothing a reader could fetch
+ * ([isResourceUrl]: missing, blank, a `data:` or `blob:` URI, `about:blank`, a
+ * `javascript:` URL, an empty host `//:0`, …) is a placeholder — any other
  * scheme (`file:` on a captured local page, `cid:` in an email body) is kept
- * for the reader — and is replaced by the first of:
+ * for the reader — and so is an unfilled URL template (`a_{width}x.jpg`).
+ * A placeholder is replaced by the first of:
  *
  * 1. `data-src`, `data-lazy-src`, `data-original` — the attributes the common
  *    libraries swap into `src` on load;
- * 2. the best candidate of the image's `data-srcset`, then its `srcset` — the
- *    lazy attribute first, since a placeholder image's `srcset` may itself hold
- *    the placeholder;
- * 3. the best candidate of a `<source>` (`data-srcset`, then `srcset`) of an
+ * 2. the best candidate of the image's `data-srcset`, then of the `data-srcset`
+ *    of its picture's `<source>` (below) — the lazy attributes first, since a
+ *    placeholder image's plain `srcset` may itself hold the placeholder;
+ * 3. the best candidate of the image's `srcset`;
+ * 4. the best candidate of a `<source>` (`data-srcset`, then `srcset`) of an
  *    enclosing `<picture>`: the first one without a `media` condition — the
  *    picture's default, where a `media` source is a variant (an animation for
  *    users who allow motion, a dark-mode or mobile crop) — or else the first
- *    conditional one. A `<source>` whose `type` the capturing browser (Chrome)
- *    cannot decode is skipped, as the browser skips it.
+ *    conditional one, whatever the capture viewport was (the dump does not
+ *    record it, so a `max-width` query cannot be evaluated). A `<source>`
+ *    whose `type` the capturing browser (Chrome) cannot decode is skipped, as
+ *    the browser skips it.
  *
  * A lazy attribute — one of step 1, or a `data-srcset` of the image or of the
  * picture's unconditional `<source>` (never of a `media` variant) — wins over
@@ -56,9 +62,9 @@ import kotlinx.coroutines.flow.flow
  * real placeholder image in `src` (`lazy_placeholder.gif`, `grey.gif`), which
  * no rule could tell from the image by its URL, and the attribute names what
  * the library swaps in. A plain `srcset` never replaces such a `src`: beside a
- * real `src` it is a responsive image, not a lazy one. A `src` that is
- * itself an unfilled URL template is replaced by any candidate, and kept as it
- * is when there is none.
+ * real `src` it is a responsive image, not a lazy one. Nor does a
+ * `data-original` without jQuery lazyload's `lazy` class: zoom and lightbox
+ * plugins keep the full-size image there beside the thumbnail shown.
  *
  * The "best" `srcset` candidate is the widest (`w` descriptor), or, without
  * width descriptors, the densest (`x`, a bare URL counting as `1x`) — the one
@@ -69,7 +75,8 @@ import kotlinx.coroutines.flow.flow
  *
  * Under [SvgMode.RESOLVE] (the LLM-facing default), a placeholder `src`
  * nothing replaces is **dropped**: an inline image's base64 payload is noise to a
- * model, real icon or placeholder alike, and the `alt` text is what remains
+ * model, real icon or placeholder alike, an unfilled template or a `blob:`
+ * URL names nothing, and the `alt` text is what remains
  * (`![alt]()`). An image left with neither a usable `src` nor an `alt` is
  * dropped whole — `![]()` says nothing. Inside a link or button that would
  * leave the control empty, so [labelActionableElements], which runs first,
@@ -143,12 +150,15 @@ internal class LazyImageResolver(private val dropPlaceholders: Boolean = true) {
                 }
                 "source" -> {
                     val picture = pictures.lastOrNull()
-                    if (picture != null && picture.defaultSource == null && event.hasDecodableType()) {
-                        val candidate = event.srcsetCandidate()
+                    if (picture != null && picture.defaultSource == null &&
+                        event.hasDecodableType() && !event.neverMatches()
+                    ) {
+                        // a later variant is never read: only the first one
+                        // counts, so its `srcset` is left unparsed
                         if (event.isUnconditional()) {
-                            picture.defaultSource = candidate
+                            picture.defaultSource = event.srcsetCandidate()
                         } else if (picture.conditionalSource == null) {
-                            picture.conditionalSource = candidate
+                            picture.conditionalSource = event.srcsetCandidate()
                         }
                     }
                     event
@@ -167,27 +177,26 @@ internal class LazyImageResolver(private val dropPlaceholders: Boolean = true) {
 
     private fun Mark.withResolvedSrc(picture: Picture?): Mark? {
         val src = this["src"]
-        val lazySrc = LAZY_SRC_ATTRIBUTES.firstNotNullOfOrNull { name ->
-            this[name]?.trim()?.takeIf { it.isImageCandidate() }
-        }
-        val ownCandidate = srcsetCandidate()
-        val pictureSource = picture?.source
-        if (src != null && src.isImageUrl()) {
-            val swapped = if (src.isImageCandidate()) {
-                // only what a library swaps into `src` replaces a real one —
-                // never an art-direction variant (a `media` source)
-                lazySrc
-                    ?: ownCandidate?.takeIf { it.isLazy }?.url
-                    ?: picture?.defaultSource?.takeIf { it.isLazy }?.url
-            } else {
-                // an unfilled URL template: anything real replaces it, but
-                // with nothing to, it is kept as it was
-                lazySrc ?: ownCandidate?.url ?: pictureSource?.url
-            }
-            return if (swapped == null || swapped == src.trim()) this
+        if (src != null && src.isImageCandidate()) {
+            // only what a library swaps into `src` replaces a real one —
+            // never an art-direction variant (a `media` source), nor a plain
+            // `srcset`, so that one is left unparsed
+            val swapped = lazyAttribute(beside = src)
+                ?: lazySrcsetCandidate()
+                ?: picture?.defaultSource?.takeIf { it.isLazy }?.url
+            return if (swapped == null || swapped == src.trimHtmlWhitespace()) this
             else copy(attributes = attributes + ("src" to swapped))
         }
-        val resolved = lazySrc ?: ownCandidate?.url ?: pictureSource?.url
+        // a placeholder: missing, in a scheme naming no image, or an unfilled
+        // URL template — what a library swaps in first (the image's own lazy
+        // attributes, then its picture's default — never a `media` variant),
+        // since a plain `srcset` may hold the placeholder too, then whatever
+        // else names an image
+        val resolved = lazyAttribute(beside = null)
+            ?: lazySrcsetCandidate()
+            ?: picture?.defaultSource?.takeIf { it.isLazy }?.url
+            ?: this["srcset"]?.bestSrcsetCandidate()
+            ?: picture?.source?.url
         if (resolved != null) return copy(attributes = attributes + ("src" to resolved))
         if (!dropPlaceholders) return this
         val alt = this["alt"]
@@ -200,7 +209,28 @@ internal class LazyImageResolver(private val dropPlaceholders: Boolean = true) {
 
 }
 
+/**
+ * The first usable lazy attribute of this image (`data-src`, `data-lazy-src`,
+ * `data-original`), or `null`. `data-original` is no lazy-loading name only:
+ * zooming.js, Viewer.js and lightbox plugins keep the full-size image there
+ * beside the thumbnail shown in `src` — so beside a real `src` (a non-null
+ * [beside]) it counts only on an image carrying jQuery lazyload's documented
+ * `lazy` class, whose real-URL placeholder (`grey.gif`) no rule could tell
+ * from a thumbnail by its URL.
+ */
+private fun Mark.lazyAttribute(beside: String?): String? =
+    LAZY_SRC_ATTRIBUTES.firstNotNullOfOrNull { name ->
+        if (name == "data-original" && beside != null && !hasClass("lazy")) null
+        else this[name]?.trimHtmlWhitespace()?.takeIf { it.isImageCandidate() }
+    }
+
 private val LAZY_SRC_ATTRIBUTES = listOf("data-src", "data-lazy-src", "data-original")
+
+private fun Mark.hasClass(name: String): Boolean =
+    this["class"]?.splitOnHtmlWhitespace()?.contains(name) == true
+
+/** The best candidate of this element's `data-srcset`, or `null`. */
+private fun Mark.lazySrcsetCandidate(): String? = this["data-srcset"]?.bestSrcsetCandidate()
 
 /** A candidate image URL, and whether a lazy-loading library swaps it in. */
 private class Candidate(val url: String, val isLazy: Boolean)
@@ -215,12 +245,28 @@ private fun Mark.srcsetCandidate(): Candidate? =
 
 /**
  * Whether this `<source>` names no `media` condition — or one that always
- * holds (`all`, `screen`) — and so is its picture's default.
+ * holds on a capture (`all`, `screen`, either behind `only`, which only hides
+ * a query from legacy user agents) — and so is its picture's default.
+ *
+ * Any other query is a variant, even a `min-width` / `max-width` the capture
+ * viewport would decide: the dump does not record that viewport, so this
+ * operator cannot evaluate it, and a picture with only conditional sources
+ * takes the first one whatever the viewport was (#198).
  */
-private fun Mark.isUnconditional(): Boolean =
-    this["media"]?.trim()?.asciiLowercase().let { it == null || it in UNCONDITIONAL_MEDIA }
+private fun Mark.isUnconditional(): Boolean {
+    val media = this["media"]?.asciiLowercase()?.splitOnHtmlWhitespace() ?: return true
+    val query = if (media.firstOrNull() == "only") media.drop(1) else media
+    return query.isEmpty() || query.singleOrNull() in UNCONDITIONAL_MEDIA
+}
 
-private val UNCONDITIONAL_MEDIA = setOf("", "all", "screen")
+private val UNCONDITIONAL_MEDIA = setOf("all", "screen")
+
+/**
+ * Whether this `<source>`'s `media` is a lone `only`, which browsers parse as
+ * an invalid query (`not all`): it never matches, so the source is skipped.
+ */
+private fun Mark.neverMatches(): Boolean =
+    this["media"]?.asciiLowercase()?.splitOnHtmlWhitespace() == listOf("only")
 
 /**
  * Whether the capturing browser can decode the image type this `<source>`
@@ -241,21 +287,26 @@ private val DECODABLE_IMAGE_TYPES = setOf(
     "image/x-xbitmap",
 )
 
-/** Whether this attribute value is a `data:` URI. */
-internal fun String.isDataUrl(): Boolean = trimStart().startsWith("data:", ignoreCase = true)
-
 /**
- * Whether this may name an image: not blank, not in a scheme known to name
- * none outside the captured page ([NON_IMAGE_SCHEMES]), and not a
- * protocol-relative URL with an empty host (`//:0`, a placeholder that loads
- * nothing). Any other scheme is kept — `file:` on a captured local page,
- * `cid:` in an email body — since a reader may still resolve it.
+ * Whether this URL attribute value names a resource a reader could fetch
+ * outside the captured page — the one check behind every placeholder rule of
+ * the pipeline: an `<img>` source here, and the `src` / `poster` / `data` of
+ * embedded content in [simplifyHtml]. Not one that is blank, in a scheme known
+ * to name nothing outside the capturing browser ([PLACEHOLDER_SCHEMES]), a
+ * bare fragment (`#`, the page itself), or a protocol-relative URL with an
+ * empty host (`//:0`, a placeholder that loads nothing). Any other scheme is
+ * kept — `file:` on a captured local page, `cid:` in an email body — since a
+ * reader may still resolve it.
+ *
+ * Read as the URL parser reads it: C0 controls and spaces at either end and
+ * ASCII tabs and newlines anywhere are removed first, so `java\tscript:` is
+ * a script URL, not a relative one.
  */
-private fun String.isImageUrl(): Boolean {
-    val url = trim()
-    if (url.isEmpty()) return false
+internal fun String.isResourceUrl(): Boolean {
+    val url = normalizeUrl()
+    if (url.isEmpty() || url.startsWith('#')) return false
     val scheme = url.urlScheme()
-    if (scheme != null) return scheme.asciiLowercase() !in NON_IMAGE_SCHEMES
+    if (scheme != null) return scheme.asciiLowercase() !in PLACEHOLDER_SCHEMES
     if (url.startsWith("//")) {
         val authority = url.substring(2).takeWhile { it != '/' && it != '?' && it != '#' }
         val host = authority.substringAfterLast('@').substringBefore(':')
@@ -265,16 +316,36 @@ private fun String.isImageUrl(): Boolean {
 }
 
 // `data:` is the inline payload (or the placeholder GIF) this operator exists
-// to replace; `blob:` lives only in the captured page; `about:blank` is a
+// to replace; `blob:` and `filesystem:` live only in the captured page, an
+// extension's resources only in the capturing browser; `about:blank` is a
 // placeholder; a script URL is no image.
-private val NON_IMAGE_SCHEMES = setOf("data", "blob", "about", "javascript", "vbscript")
+private val PLACEHOLDER_SCHEMES = setOf(
+    "data", "blob", "filesystem", "about", "javascript", "vbscript",
+    "chrome-extension", "moz-extension", "safari-web-extension",
+)
+
+/**
+ * This URL as the URL parser sees it before parsing: leading and trailing C0
+ * controls and spaces stripped, ASCII tab and newline removed throughout
+ * (which covers HTML whitespace, the attribute's own trim).
+ */
+private fun String.normalizeUrl(): String {
+    val trimmed = trim { it <= ' ' }
+    return if (trimmed.none { it == '\t' || it == '\n' || it == '\r' }) trimmed
+    else trimmed.filterNot { it == '\t' || it == '\n' || it == '\r' }
+}
+
+private fun String.trimHtmlWhitespace(): String = trim { it.isHtmlWhitespace() }
 
 /**
  * Whether this may replace a placeholder: an image URL that is no URL
  * template — lazysizes-rias and Shopify themes put `a_{width}x.jpg` in
  * `data-src` for a script to fill in, and unfilled it names no image.
  */
-private fun String.isImageCandidate(): Boolean = isImageUrl() && '{' !in this
+private fun String.isImageCandidate(): Boolean = isResourceUrl() && !URL_TEMPLATE.containsMatchIn(this)
+
+// a `{width}` / `{image_id}` placeholder, not any brace (`?opts={a:1}`)
+private val URL_TEMPLATE = Regex("\\{[A-Za-z0-9_-]+\\}")
 
 /**
  * The scheme of this URL, or `null` for a relative one: a letter followed by

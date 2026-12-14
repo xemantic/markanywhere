@@ -18,7 +18,9 @@ package com.xemantic.markanywhere.buildlogic
 
 /**
  * Derives a camelCase Kotlin property name from a fixture file name,
- * e.g. `bbc-news.json` becomes `bbcNews`.
+ * e.g. `bbc-news.json` becomes `bbcNews`. Every character that is not a
+ * letter or digit separates words, so the result is always a plain
+ * identifier (prefixed with `_` should it start with a digit or be empty).
  *
  * Lives here, and not in the build script which uses it, because a task action
  * referencing a build script function captures the script object, which the
@@ -28,12 +30,28 @@ fun fixturePropertyName(
     fileName: String
 ): String = fileName
     .substringBeforeLast('.')
-    .split('-', '_', '.', ' ')
+    .splitWhere { !it.isLetterOrDigit() }
     .filter { it.isNotEmpty() }
     .mapIndexed { i, p ->
         if (i == 0) p.replaceFirstChar { it.lowercase() }
         else p.replaceFirstChar { it.uppercase() }
     }.joinToString("")
+    .let { if (it.isEmpty() || it[0].isDigit()) "_$it" else it }
+
+private fun String.splitWhere(isSeparator: (Char) -> Boolean): List<String> {
+    val parts = mutableListOf<String>()
+    val part = StringBuilder()
+    for (char in this) {
+        if (isSeparator(char)) {
+            parts += part.toString()
+            part.clear()
+        } else {
+            part.append(char)
+        }
+    }
+    parts += part.toString()
+    return parts
+}
 
 /**
  * Renders this string as Kotlin source for a `String` constant.

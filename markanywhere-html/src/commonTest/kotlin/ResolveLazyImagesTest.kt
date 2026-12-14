@@ -350,13 +350,43 @@ class ResolveLazyImagesTest {
                 "data-src" to "/real.jpg",
                 "alt" to "Real",
             ) { }
-            "img"("src" to "grey.gif", "data-original" to "https://cdn.example.com/b.jpg") { }
+            "img"("src" to "grey.gif", "class" to "lazy", "data-original" to "https://cdn.example.com/b.jpg") { }
         }.resolveLazyImages()
 
         // then
         output sameAs semanticEvents(tagged = true) {
             "img"("src" to "/real.jpg", "data-src" to "/real.jpg", "alt" to "Real") { }
-            "img"("src" to "https://cdn.example.com/b.jpg", "data-original" to "https://cdn.example.com/b.jpg") { }
+            "img"("src" to "https://cdn.example.com/b.jpg", "class" to "lazy", "data-original" to "https://cdn.example.com/b.jpg") { }
+        }
+    }
+
+    @Test
+    fun `should not let a zoom data-original replace a real src`() = runTest {
+        // given - zooming.js, Viewer.js and lightbox plugins put the full-size
+        // image in `data-original` beside the thumbnail shown in `src`; only
+        // jQuery lazyload's documented `class="lazy"` marks it as lazy (#198)
+        val input = semanticEvents(tagged = true) {
+            "img"("src" to "thumb.jpg", "data-original" to "full.jpg", "alt" to "A") { }
+            "img"("src" to "thumb.jpg", "class" to "zoomable", "data-original" to "full.jpg") { }
+        }
+
+        // when
+        val output = input.resolveLazyImages()
+
+        // then
+        output sameAs input
+    }
+
+    @Test
+    fun `should resolve a placeholder from data-original without a lazy class`() = runTest {
+        // when - beside a placeholder `src` nothing else could be meant
+        val output = semanticEvents(tagged = true) {
+            "img"("src" to TRANSPARENT_GIF, "data-original" to "b.jpg") { }
+        }.resolveLazyImages()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "img"("src" to "b.jpg", "data-original" to "b.jpg") { }
         }
     }
 
@@ -420,9 +450,10 @@ class ResolveLazyImagesTest {
     }
 
     @Test
-    fun `should replace a url template in src only when something real replaces it`() = runTest {
-        // when — an unfilled template in `src` names no image, but with
-        // nothing to replace it the source is kept as it was
+    fun `should treat a url template in src as a placeholder`() = runTest {
+        // when — an unfilled template in `src` names no image: something real
+        // replaces it, and with nothing to it is dropped like any placeholder
+        // (#198)
         val output = semanticEvents(tagged = true) {
             "img"("src" to "a_{width}x.jpg", "srcset" to "a_360x.jpg 360w, a_720x.jpg 720w", "alt" to "A") { }
             "img"("src" to "b_{width}x.jpg", "alt" to "B") { }
@@ -431,7 +462,172 @@ class ResolveLazyImagesTest {
         // then
         output sameAs semanticEvents(tagged = true) {
             "img"("src" to "a_720x.jpg", "srcset" to "a_360x.jpg 360w, a_720x.jpg 720w", "alt" to "A") { }
+            "img"("alt" to "B") { }
+        }
+    }
+
+    @Test
+    fun `should keep a url template in src with nothing to replace it when preserving graphics`() = runTest {
+        // given
+        val input = semanticEvents(tagged = true) {
             "img"("src" to "b_{width}x.jpg", "alt" to "B") { }
+        }
+
+        // when
+        val output = input.resolveLazyImages(svgMode = SvgMode.PRESERVE)
+
+        // then
+        output sameAs input
+    }
+
+    @Test
+    fun `should prefer the lazy source of a picture over a plain srcset of a placeholder`() = runTest {
+        // when — the image's own plain `srcset` may hold the placeholder
+        // itself, while the picture's `data-srcset` names what the library
+        // swaps in (#198)
+        val output = semanticEvents(tagged = true) {
+            "picture" {
+                "source"("data-srcset" to "a.webp") { }
+                "img"("src" to TRANSPARENT_GIF, "srcset" to "grey.gif 1x", "alt" to "A") { }
+            }
+        }.resolveLazyImages()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "picture" {
+                "source"("data-srcset" to "a.webp") { }
+                "img"("src" to "a.webp", "srcset" to "grey.gif 1x", "alt" to "A") { }
+            }
+        }
+    }
+
+    @Test
+    fun `should not let a lazy conditional source beat the plain srcset of a placeholder`() = runTest {
+        // when — a `media` variant (a mobile crop) is no default, so the
+        // image's own `srcset` names its image before it does
+        val output = semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "(max-width:600px)", "data-srcset" to "mobile.jpg") { }
+                "img"("src" to TRANSPARENT_GIF, "srcset" to "desktop.jpg", "alt" to "A") { }
+            }
+        }.resolveLazyImages()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "(max-width:600px)", "data-srcset" to "mobile.jpg") { }
+                "img"("src" to "desktop.jpg", "srcset" to "desktop.jpg", "alt" to "A") { }
+            }
+        }
+    }
+
+    @Test
+    fun `should keep a real src with a literal brace`() = runTest {
+        // given — only a `{identifier}` is a template placeholder; a brace
+        // in a query string is part of a real URL
+        val input = semanticEvents(tagged = true) {
+            "img"("src" to "https://cdn.example.com/render?opts={a:1}", "alt" to "A") { }
+        }
+
+        // when
+        val output = input.resolveLazyImages()
+
+        // then
+        output sameAs input
+    }
+
+    @Test
+    fun `should skip a source whose media query is a lone only`() = runTest {
+        // when — browsers parse `only` alone as invalid (`not all`), so the
+        // source never matches
+        val output = semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "only", "srcset" to "never.jpg") { }
+                "source"("media" to "(max-width: 600px)", "srcset" to "crop.jpg") { }
+                "img"("src" to TRANSPARENT_GIF, "alt" to "A") { }
+            }
+        }.resolveLazyImages()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "only", "srcset" to "never.jpg") { }
+                "source"("media" to "(max-width: 600px)", "srcset" to "crop.jpg") { }
+                "img"("src" to "crop.jpg", "alt" to "A") { }
+            }
+        }
+    }
+
+    @Test
+    fun `should read the scheme of a url with a tab or newline in it`() = runTest {
+        // when — the URL parser removes ASCII tab and newline anywhere and C0
+        // controls and spaces at either end, so these are javascript: URLs,
+        // not relative ones (#198)
+        val output = semanticEvents(tagged = true) {
+            "img"("src" to "java\tscript:alert(1)", "alt" to "A") { }
+            "img"("src" to "\u0001jav\nascript:alert(1)", "alt" to "B") { }
+            "img"("src" to TRANSPARENT_GIF, "data-src" to "da\r\nta:image/gif;base64,R0lG", "alt" to "C") { }
+        }.resolveLazyImages()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "img"("alt" to "A") { }
+            "img"("alt" to "B") { }
+            "img"("data-src" to "da\r\nta:image/gif;base64,R0lG", "alt" to "C") { }
+        }
+    }
+
+    @Test
+    fun `should treat browser-only schemes and a bare fragment as placeholders`() = runTest {
+        // when — none of these names an image outside the captured browser,
+        // and a fragment-only URL names the page itself (#198)
+        val output = semanticEvents(tagged = true) {
+            "img"("src" to "filesystem:https://example.com/temporary/a.png", "alt" to "A") { }
+            "img"("src" to "chrome-extension://abcdefgh/icon.png", "alt" to "B") { }
+            "img"("src" to "moz-extension://0f9a6c1e/icon.png", "alt" to "C") { }
+            "img"("src" to "#", "alt" to "D") { }
+            "img"("src" to "#", "data-src" to "e.jpg") { }
+        }.resolveLazyImages()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "img"("alt" to "A") { }
+            "img"("alt" to "B") { }
+            "img"("alt" to "C") { }
+            "img"("alt" to "D") { }
+            "img"("src" to "e.jpg", "data-src" to "e.jpg") { }
+        }
+    }
+
+    @Test
+    fun `should treat an only screen media query as unconditional`() = runTest {
+        // when — `only` hides a query from legacy user agents and changes
+        // nothing, so `only screen` always holds on a capture (#198)
+        val output = semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "(max-width: 600px)", "srcset" to "crop.jpg") { }
+                "source"("media" to "only screen", "srcset" to "wide.jpg") { }
+                "img"("src" to TRANSPARENT_GIF, "alt" to "A") { }
+            }
+            "picture" {
+                "source"("media" to "(max-width: 600px)", "srcset" to "crop.jpg") { }
+                "source"("media" to " ONLY  all ", "srcset" to "wide.jpg") { }
+                "img"("src" to TRANSPARENT_GIF, "alt" to "B") { }
+            }
+        }.resolveLazyImages()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "(max-width: 600px)", "srcset" to "crop.jpg") { }
+                "source"("media" to "only screen", "srcset" to "wide.jpg") { }
+                "img"("src" to "wide.jpg", "alt" to "A") { }
+            }
+            "picture" {
+                "source"("media" to "(max-width: 600px)", "srcset" to "crop.jpg") { }
+                "source"("media" to " ONLY  all ", "srcset" to "wide.jpg") { }
+                "img"("src" to "wide.jpg", "alt" to "B") { }
+            }
         }
     }
 
