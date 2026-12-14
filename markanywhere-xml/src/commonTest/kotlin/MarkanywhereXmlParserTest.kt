@@ -317,7 +317,8 @@ class MarkanywhereXmlParserTest : XmlParserTest() {
     @Test
     fun `should report the preface of a DOCTYPE it stops at`() = runTest {
         // given — character data before a DOCTYPE, after which the read stops
-        // (StaxXmlParser drops the interrupted text run and reports nothing)
+        // (StaxXmlParser stops at any character data before the root, and so
+        // reports nothing)
         val prefaces = listOf(
             "Here it is: " to "Here it is: ",
             "&amp;" to "&",

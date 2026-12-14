@@ -974,7 +974,7 @@ private class XmlDocumentReader(
 
     /**
      * Appends a character known to be character data — text which is no
-     * whitespace, or any character in a CDATA section, written as a reference
+     * whitespace, any character of a CDATA section or of a resolved reference,
      * or a `]` released from [brackets] — which is never layout, even where it
      * is whitespace.
      */

@@ -90,11 +90,12 @@ import kotlinx.coroutines.flow.flowOf
  * cut short in its text). With DTD support off it does not check the
  * internal subset either, so a `]` inside one of its literals makes it
  * report nothing at all, where [MarkanywhereXmlParser] reads the document.
- * Both stop at a DOCTYPE after any character data, though — text which is
- * no whitespace, a reference or a CDATA section — so of a document with a
- * preface (`Here it is: <!DOCTYPE a><a>…</a>`, or an answer fenced in
- * Markdown) [MarkanywhereXmlParser] reports only the preface, and
- * `StaxXmlParser`, dropping the text run the DOCTYPE interrupts, nothing.
+ * [MarkanywhereXmlParser], which otherwise keeps text before the root, stops
+ * at a DOCTYPE that follows character data (text which is no whitespace, a
+ * reference or a CDATA section), so of a document with a preface
+ * (`Here it is: <!DOCTYPE a><a>…</a>`, or an answer fenced in Markdown) it
+ * reports only the preface. `StaxXmlParser`, which stops at any such text
+ * before the root, reports nothing.
  *
  * ## Encoding
  *

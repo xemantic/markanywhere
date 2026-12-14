@@ -109,10 +109,10 @@ class StaxXmlParserTest : XmlParserTest() {
     }
 
     @Test
-    fun `DIVERGENCE - should report nothing of the preface of a DOCTYPE it stops at`() = runTest {
-        // given — character data before a DOCTYPE, after which the read stops;
-        // the JDK reader drops the text run the error interrupts, where
-        // MarkanywhereXmlParser reports it
+    fun `DIVERGENCE - should report nothing of a preface before a DOCTYPE`() = runTest {
+        // given — character data before a DOCTYPE; the JDK reader stops at any
+        // character data before the root, so it never reaches the DOCTYPE,
+        // where MarkanywhereXmlParser reports the preface and stops at the DOCTYPE
         val prefaces = listOf(
             "Here it is: ",
             "&amp;",
