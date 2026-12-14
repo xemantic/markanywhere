@@ -1607,8 +1607,9 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                 "br" -> {
                     // Inside an emphasis span a Markdown hard break would end
                     // the line, and the parser closes the span there (see
-                    // inLineBoundSpan).
-                    if (inLineBoundSpan()) {
+                    // inLineBoundSpan) — not in a type-7 HTML block, whose
+                    // line breaks are its raw text (as in emitSoftBreak).
+                    if (inLineBoundSpan() && !inType7HtmlBlock()) {
                         writeRaw("<br>")
                         inlineBreakEnd = written
                     } else pendingHardBreak = true

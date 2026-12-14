@@ -122,6 +122,29 @@ class LineBreakInEmphasisRoundTripTest {
     }
 
     @Test
+    fun `should write a hard break at a line start inside a span in a type-7 html block as Markdown`() = runTest {
+        // given — in a type-7 HTML block a line break is raw text, so a hard
+        // break there stays a Markdown one, as before #214
+        val events = semanticEvents {
+            tag("x-card") { +"\nx "; "em" { +"a\n"; "br" {}; +"c" } }
+        }
+
+        // then
+        assertThreeRenderFixpoint(events, "<x-card>\nx *a\n  c*</x-card>")
+    }
+
+    @Test
+    fun `should write a hard break at a line start inside raw emphasis in a type-7 html block as Markdown`() = runTest {
+        // given
+        val events = semanticEvents {
+            tag("x-card") { +"\nx"; "em" { +":a\n"; "br" {}; +"c" } }
+        }
+
+        // then
+        assertThreeRenderFixpoint(events, "<x-card>\nx<em>:a\n  c</em></x-card>")
+    }
+
+    @Test
     fun `should nest strong in em in strong opening after a word char transparently`() = runTest {
         // given
         val events = semanticEvents { "p" { +"x"; "strong" { "em" { "strong" { +"y" } } }; +" z" } }
