@@ -122,7 +122,8 @@ private suspend fun Tab.forceLayout(backendNodeIds: List<Int>): Boolean = forceL
  * lays out a node that has no box (`display:none`) before it reports there is
  * no box model to return, so a failure cannot be told apart from a node
  * laid out without a box. `true` when any node was asked to lay out,
- * `false` when none is in the page any more or on any other failure: the findable content is
+ * `false` when none is in the page any more or on any other failure:
+ * the findable content is
  * then captured as the snapshot finds it, without retaking a snapshot that
  * cannot have changed.
  */

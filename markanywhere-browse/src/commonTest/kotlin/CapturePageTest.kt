@@ -396,9 +396,8 @@ class CapturePageTest {
 
     /**
      * A first child that lays out no box of its own while its descendants do
-     * (`display:contents`) shows the content laid out, and a `[hidden]`
-     * element or a closed `<dialog>` never lays out a box, so neither costs
-     * a round of forcing. Issue #192.
+     * (`display:contents`) shows the content laid out, so it costs no round
+     * of forcing. Issue #192.
      */
     @Test
     fun `should not name findable content by a child laying out no box of its own`() {
@@ -407,18 +406,36 @@ class CapturePageTest {
             Node("DIV", parent = 1, attributes = mapOf("hidden" to "until-found")),
             Node("DIV", parent = 2, laidOut = false, attributes = mapOf("style" to "display:contents")),
             Node("P", parent = 3),
-            Node("DETAILS", parent = 1),
-            Node("SUMMARY", parent = 5, display = "list-item"),
-            Node("DIV", parent = 5, laidOut = false, attributes = mapOf("hidden" to "")),
-            Node("DIALOG", parent = 5, laidOut = false),
-            Node("P", parent = 5, laidOut = false),
         )
 
         // when
         val content = SnapshotDom(page.snapshot()).findableContentOutsideLayout()
 
-        // then - the details' paragraph, past its hidden div and closed dialog
-        assert(content == listOf(10))
+        // then
+        assert(content.isEmpty())
+    }
+
+    /**
+     * A `[hidden]` element or a closed `<dialog>` lays out a box once author
+     * CSS gives it one (Bootstrap `d-flex` is `display:flex !important`), so
+     * it still decides whether the content is laid out. Issue #192.
+     */
+    @Test
+    fun `should name findable content by a hidden or closed dialog child`() {
+        // given
+        val page = NamedNodes(
+            Node("DETAILS", parent = 1),
+            Node("SUMMARY", parent = 2, display = "list-item"),
+            Node("DIV", parent = 2, laidOut = false, attributes = mapOf("hidden" to "", "class" to "d-flex")),
+            Node("DIV", parent = 1, attributes = mapOf("hidden" to "until-found")),
+            Node("DIALOG", parent = 5, laidOut = false),
+        )
+
+        // when
+        val content = SnapshotDom(page.snapshot()).findableContentOutsideLayout()
+
+        // then
+        assert(content == listOf(5, 7))
     }
 
     /**

@@ -482,7 +482,8 @@ internal class SnapshotDom(
      * closed `<details>` but the `<summary>` it shows. Picked is the first
      * element of the content that can lay out a box ([canLayOutBox]: one
      * that cannot does not tell whether Blink laid the content out), unless
-     * it or, `display:contents`, a descendant is laid out already (Blink laid the content out itself, or an earlier round had it
+     * it or, `display:contents`, a descendant is laid out already
+     * (Blink laid the content out itself, or an earlier round had it
      * laid out) or it is in [forced] (forcing it changed nothing, as for a
      * `display:none` element). Only the content of a root laid out itself,
      * or laying out no box of its own while a descendant is laid out
@@ -516,17 +517,11 @@ internal class SnapshotDom(
         }
     }
 
-    /**
-     * Whether the element can lay out a box: not one the UA stylesheet never
-     * renders, nor one `[hidden]` (but until found) or a closed `<dialog>`.
-     * Such a child is never content, so skipping it never forces hidden
-     * content: what forcing lays out is the root's skip, not the child.
-     */
+    /** Whether the element can lay out a box: not one the UA stylesheet never renders. */
     private fun canLayOutBox(index: Int): Boolean = when (name(index)) {
         in NEVER_BOXED_ELEMENTS -> false
         "input" -> attribute(index, "type")?.equals("hidden", ignoreCase = true) != true
-        "dialog" -> attribute(index, "open") != null
-        else -> attribute(index, "hidden")?.let { isHiddenUntilFound(it) } ?: true
+        else -> true
     }
 
     /**
