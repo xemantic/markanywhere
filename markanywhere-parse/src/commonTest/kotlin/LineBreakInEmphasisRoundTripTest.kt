@@ -37,21 +37,14 @@ import kotlin.test.Test
  */
 class LineBreakInEmphasisRoundTripTest {
 
-    // Renders [events], then re-parses and re-renders the result twice: the
-    // first render must be [expected], and a fixpoint of parse → render.
-    private suspend fun assertThreeRenderFixpoint(
-        events: Flow<SemanticEvent>,
-        expected: String
-    ) {
-        // when
+    // Renders [events], then re-parses and re-renders the result twice.
+    private suspend fun renderThreeTimes(
+        events: Flow<SemanticEvent>
+    ): List<String> {
         val once = events.renderMarkdown()
         val twice = flowOf(once).parse().renderMarkdown()
         val thrice = flowOf(twice).parse().renderMarkdown()
-
-        // then
-        once sameAs expected
-        twice sameAs once
-        thrice sameAs twice
+        return listOf(once, twice, thrice)
     }
 
     @Test
@@ -60,10 +53,13 @@ class LineBreakInEmphasisRoundTripTest {
         val events = semanticEvents { "p" { +"x "; "sup" { +"a"; "br" {}; +"b" }; +" y" } }
 
         // when
-        val parsed = flowOf(events.renderMarkdown()).parse()
+        val (once, twice, thrice) = renderThreeTimes(events)
+        val parsed = flowOf(once).parse()
 
         // then
-        assertThreeRenderFixpoint(events, "x ^a<br>b^ y")
+        once sameAs "x ^a<br>b^ y"
+        twice sameAs once
+        thrice sameAs twice
         parsed.mergeAdjacentText() sameAs semanticEvents {
             "p" { +"x "; "sup" { +"a"; tag("br") {}; +"b" }; +" y" }
         }
@@ -77,8 +73,13 @@ class LineBreakInEmphasisRoundTripTest {
             // given
             val events = semanticEvents { "p" { +"x "; name { +"a"; "br" {}; +"b" }; +" y" } }
 
+            // when
+            val (once, twice, thrice) = renderThreeTimes(events)
+
             // then
-            assertThreeRenderFixpoint(events, "x ${delimiter}a<br>b$delimiter y")
+            once sameAs "x ${delimiter}a<br>b$delimiter y"
+            twice sameAs once
+            thrice sameAs twice
         }
     }
 
@@ -87,8 +88,13 @@ class LineBreakInEmphasisRoundTripTest {
         // given
         val events = semanticEvents { "p" { +"x "; "sup" { +"a\nb" }; +" y" } }
 
+        // when
+        val (once, twice, thrice) = renderThreeTimes(events)
+
         // then
-        assertThreeRenderFixpoint(events, "x ^a b^ y")
+        once sameAs "x ^a b^ y"
+        twice sameAs once
+        thrice sameAs twice
     }
 
     @Test
@@ -96,8 +102,13 @@ class LineBreakInEmphasisRoundTripTest {
         // given
         val events = semanticEvents { "p" { "strong" { +"a "; "sup" { +"b"; "br" {}; +"c" } } } }
 
+        // when
+        val (once, twice, thrice) = renderThreeTimes(events)
+
         // then
-        assertThreeRenderFixpoint(events, "**a ^b<br>c^**")
+        once sameAs "**a ^b<br>c^**"
+        twice sameAs once
+        thrice sameAs twice
     }
 
     @Test
@@ -105,8 +116,13 @@ class LineBreakInEmphasisRoundTripTest {
         // given
         val events = semanticEvents { "p" { tag("b") { +"a"; "br" {}; +"\n"; +"b" } } }
 
+        // when
+        val (once, twice, thrice) = renderThreeTimes(events)
+
         // then
-        assertThreeRenderFixpoint(events, "<b>a<br>b</b>")
+        once sameAs "<b>a<br>b</b>"
+        twice sameAs once
+        thrice sameAs twice
     }
 
     @Test
@@ -117,8 +133,13 @@ class LineBreakInEmphasisRoundTripTest {
             tag("x-card") { +"\nx"; "em" { +":a\n"; "a"("href" to "u") { +"y" }; +"c" } }
         }
 
+        // when
+        val (once, twice, thrice) = renderThreeTimes(events)
+
         // then
-        assertThreeRenderFixpoint(events, "<x-card>\nx<em>:a\n[y](u)c</em></x-card>")
+        once sameAs "<x-card>\nx<em>:a\n[y](u)c</em></x-card>"
+        twice sameAs once
+        thrice sameAs twice
     }
 
     @Test
@@ -129,8 +150,13 @@ class LineBreakInEmphasisRoundTripTest {
             tag("x-card") { +"\nx "; "em" { +"a\n"; "br" {}; +"c" } }
         }
 
+        // when
+        val (once, twice, thrice) = renderThreeTimes(events)
+
         // then
-        assertThreeRenderFixpoint(events, "<x-card>\nx *a\n  c*</x-card>")
+        once sameAs "<x-card>\nx *a\n  c*</x-card>"
+        twice sameAs once
+        thrice sameAs twice
     }
 
     @Test
@@ -140,8 +166,45 @@ class LineBreakInEmphasisRoundTripTest {
             tag("x-card") { +"\nx"; "em" { +":a\n"; "br" {}; +"c" } }
         }
 
+        // when
+        val (once, twice, thrice) = renderThreeTimes(events)
+
         // then
-        assertThreeRenderFixpoint(events, "<x-card>\nx<em>:a\n  c</em></x-card>")
+        once sameAs "<x-card>\nx<em>:a\n  c</em></x-card>"
+        twice sameAs once
+        thrice sameAs twice
+    }
+
+    @Test
+    fun `should write a hard break at a line start inside a span in a type-6 html block as Markdown`() = runTest {
+        // given — up to its first blank line a type-6 HTML block is raw text
+        val events = semanticEvents {
+            tag("div") { +"\nx "; "em" { +"a\n"; "br" {}; +"c" } }
+        }
+
+        // when
+        val (once, twice, thrice) = renderThreeTimes(events)
+
+        // then
+        once sameAs "<div>\nx *a\n  c*\n</div>"
+        twice sameAs once
+        thrice sameAs twice
+    }
+
+    @Test
+    fun `should write a hard break at a line start inside raw emphasis in a type-6 html block as Markdown`() = runTest {
+        // given
+        val events = semanticEvents {
+            tag("div") { +"\nx"; "em" { +":a\n"; "br" {}; +"c" } }
+        }
+
+        // when
+        val (once, twice, thrice) = renderThreeTimes(events)
+
+        // then
+        once sameAs "<div>\nx<em>:a\n  c</em>\n</div>"
+        twice sameAs once
+        thrice sameAs twice
     }
 
     @Test
@@ -149,8 +212,13 @@ class LineBreakInEmphasisRoundTripTest {
         // given
         val events = semanticEvents { "p" { +"x"; "strong" { "em" { "strong" { +"y" } } }; +" z" } }
 
+        // when
+        val (once, twice, thrice) = renderThreeTimes(events)
+
         // then
-        assertThreeRenderFixpoint(events, "x***y*** z")
+        once sameAs "x***y*** z"
+        twice sameAs once
+        thrice sameAs twice
     }
 
 }

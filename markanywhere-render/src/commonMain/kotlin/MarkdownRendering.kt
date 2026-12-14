@@ -842,6 +842,12 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         }
     }
 
+    // Whether a line break written here is raw text on re-parse — in an HTML
+    // block's raw text (textContext, e.g. a type-6 block up to its first blank
+    // line, or one in a list item) or a type-7 block's (inType7HtmlBlock) —
+    // so it ends no inline span and stays a line break.
+    fun lineBreaksAreRaw(): Boolean = inType7HtmlBlock() || textContext() == TEXT_VERBATIM
+
     // A block arriving inside emphasis the renderer wrote as a raw tag: the
     // parser closes inline HTML at the block boundary, so the closing tag
     // written after the block would be visible text. Close those tags here —
@@ -873,11 +879,11 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
             return
         }
         // Inside an emphasis span a line break is a space: the parser closes
-        // the span at the line end (see inLineBoundSpan). Not in a raw tag
-        // that opens a type-7 HTML block, whose line breaks are its raw text.
-        // Right after an inline `<br>` it is the source newline the break
-        // already represents, and is dropped.
-        if (inLineBoundSpan() && !inType7HtmlBlock() && textContext() != TEXT_VERBATIM) {
+        // the span at the line end (see inLineBoundSpan). Not where the text
+        // is read back raw (lineBreaksAreRaw). Right after an inline `<br>`
+        // it is the source newline the break already represents, and is
+        // dropped.
+        if (inLineBoundSpan() && !lineBreaksAreRaw()) {
             if (inLabel() || written != inlineBreakEnd) pendingSpaces = 1
             return
         }
@@ -1607,9 +1613,9 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                 "br" -> {
                     // Inside an emphasis span a Markdown hard break would end
                     // the line, and the parser closes the span there (see
-                    // inLineBoundSpan) — not in a type-7 HTML block, whose
-                    // line breaks are its raw text (as in emitSoftBreak).
-                    if (inLineBoundSpan() && !inType7HtmlBlock()) {
+                    // inLineBoundSpan) — not where line breaks are raw text
+                    // (lineBreaksAreRaw, as in emitSoftBreak).
+                    if (inLineBoundSpan() && !lineBreaksAreRaw()) {
                         writeRaw("<br>")
                         inlineBreakEnd = written
                     } else pendingHardBreak = true
