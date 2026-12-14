@@ -83,15 +83,31 @@ import kotlinx.coroutines.flow.flow
  * labelled by the same rules, and the label inserted into it is content of the
  * enclosing control too, which therefore needs none of its own.
  *
- * A **heading** is held and named the same way, by rules 1 and 2 only: its name
- * comes from its content and, failing that, from its `title` (accname step 2I)
- * — which [simplifyHtml] strips, so `<h1 title="Back to Bing search">` holding
- * only a CSS-background logo would otherwise render as a bare `#` (issue #177).
- * Rule 3 does not apply: the placeholder says "a picture to click", and a
- * heading is not clicked. A heading is not itself a control, but the name
- * inserted into it is content of a control around it — the Bing logo link
- * `<a><h1 title>` is labelled once, by its heading, rather than getting a
+ * A **heading** — and a table header or cell, also named from its content
+ * — is held and named the same way, but only from its **own** `aria-label`,
+ * then `title` (accname step 2I), which [simplifyHtml] strips: `<h1 title="Back
+ * to Bing search">` holding only a CSS-background logo would otherwise render as
+ * a bare `#` (issue #177). Rule 2 does not apply: a descendant's name on a
+ * heading is a badge's status, an abbreviation's expansion or an image's
+ * tooltip (`<h3><span aria-label="3 new">`), not a section title — an empty
+ * control is a ref that says nothing about what it does, an empty heading is
+ * only an empty heading. Nor does rule 3: the placeholder says "a picture to
+ * click", and a heading is not clicked. A heading is not itself a control, but
+ * the name inserted into it is content of a control around it — the Bing logo
+ * link `<a><h1 title>` is labelled once, by its heading, rather than getting a
  * second copy of the name beside it.
+ *
+ * The other way round, a control's label goes **into** an empty heading it
+ * wraps rather than beside it (`<a title="Home"><h1></h1></a>` → `# Home`, the
+ * placeholder too), unless the heading belongs to a control nested in between.
+ * A control's own `aria-label` is its accessible name ahead of anything its
+ * content says (accname step 2C), so it also wins over the `title` of an empty
+ * heading inside it — which still names the heading when the control turns
+ * out to show a label of its own.
+ *
+ * The placeholder is no name: it settles the control it is inserted into, but
+ * not an enclosing one, which is still named by its own rules (and is not given
+ * a second placeholder) — `<h2 title="Docs"><a><svg/></a></h2>` keeps "Docs".
  *
  * Runs **after** [resolveIcons] and [applyAccessibility] (so an icon font has
  * already become emoji text and hidden subtrees are gone — neither should be
@@ -103,10 +119,12 @@ public fun Flow<SemanticEvent>.labelActionableElements(
     svgMode: SvgMode = SvgMode.RESOLVE,
     refMode: RefMode = RefMode.ENCODE,
 ): Flow<SemanticEvent> = flow {
-    // One frame per open control or heading, innermost last. An event arriving
-    // inside one is offered to the innermost frame; a frame that has shown its
-    // label passes events on to the frame below (or downstream when it is the
-    // outermost), one that has not holds them until it is settled.
+    // One frame per open control, heading or cell, innermost last. An event
+    // arriving inside one is offered to the innermost frame; a frame that has
+    // shown its label passes events on to the frame below (or downstream when
+    // it is the outermost), one that has not holds them until it is settled.
+    // Every heading is held too, until its first label — bounded by the one
+    // heading, and released at its first text for the common one with text.
     val frames = ArrayDeque<NamedElement>()
 
     suspend fun pass(event: SemanticEvent, level: Int) {
@@ -116,11 +134,16 @@ public fun Flow<SemanticEvent>.labelActionableElements(
         }
         val frame = frames[level]
         when {
-            frame.labelled -> pass(event, level - 1)
+            frame.settled -> pass(event, level - 1)
+            event.isGraphicPlaceholder() -> {
+                frame.holdsPlaceholder = true
+                frame.buffer.add(event)
+            }
             event.rendersALabel() -> {
-                frame.labelled = true
-                val held = frame.buffer.toList()
+                frame.settled = true
+                val held = frame.releasedBuffer()
                 frame.buffer.clear()
+                frame.deferred.clear()
                 held.forEach { pass(it, level - 1) }
                 pass(event, level - 1)
             }
@@ -131,8 +154,8 @@ public fun Flow<SemanticEvent>.labelActionableElements(
     collect { event ->
         if (event is Mark) {
             val isControl = event.isControl(refMode)
-            if (isControl || event.isHeading()) {
-                frames.addLast(NamedElement(isControl).also { it.buffer.add(event) })
+            if (isControl || event.isHeadingOrCell()) {
+                frames.addLast(NamedElement(event, actionable = isControl))
                 return@collect
             }
         }
@@ -150,45 +173,78 @@ public fun Flow<SemanticEvent>.labelActionableElements(
             pass(event, frames.lastIndex)
             return@collect
         }
-        // The control's own close settles it.
+        // The element's own close settles it.
         frames.removeLast()
-        if (top.labelled) {
+        if (top.settled) {
             pass(event, frames.lastIndex)
+            return@collect
+        }
+        top.buffer.add(event)
+        val parent = frames.lastOrNull()
+        val ownName = top.open.accessibleName()
+        if (!top.actionable && ownName != null && parent != null && parent.namesHeadingsInside()) {
+            // The control's aria-label names this heading, unless the control
+            // shows a label after all — then the heading's own name does.
+            parent.deferred += DeferredName(parent.buffer.size, ownName)
+            top.buffer.forEach { pass(it, frames.lastIndex) }
         } else {
-            top.buffer.add(event)
-            labelled(top, svgMode).forEach { pass(it, frames.lastIndex) }
+            withLabel(top, svgMode, refMode).forEach { pass(it, frames.lastIndex) }
         }
     }
     // Elements unclosed at end-of-stream (synthetic edge): flush what we have,
     // innermost first so its events reach the enclosing frame's buffer.
     while (frames.isNotEmpty()) {
         val top = frames.removeLast()
-        val held = if (top.labelled) top.buffer else labelled(top, svgMode)
+        val held = if (top.settled) top.buffer else withLabel(top, svgMode, refMode)
         held.forEach { pass(it, frames.lastIndex) }
     }
 }
 
 /**
- * An open element this operator names — an actionable element, or a heading —
- * and what it has held back so far. Only a control ([isControl]) is given the
- * [GRAPHIC_PLACEHOLDER_ALT] for a nameless graphic.
+ * An open element this operator names — a control, or a heading or cell — and
+ * what it has held back so far. Only a control is given the
+ * [GRAPHIC_PLACEHOLDER_ALT] for a nameless graphic, or a name from a
+ * descendant.
  */
-private class NamedElement(val isControl: Boolean) {
-    val buffer = mutableListOf<SemanticEvent>()
+private class NamedElement(val open: Mark, val actionable: Boolean) {
+    val buffer = mutableListOf<SemanticEvent>(open)
     var depth = 1 // nesting depth inside the element, 1 = its own open mark
-    var labelled = false // the element has shown a label: nothing left to hold
+    var settled = false // the element has shown a label: nothing left to hold
+    var holdsPlaceholder = false // a nested control's placeholder is held
+    val deferred = mutableListOf<DeferredName>() // empty headings left to this control's aria-label
+
+    /** Whether this is a control whose `aria-label` names an empty heading inside it. */
+    fun namesHeadingsInside(): Boolean =
+        actionable && !settled && open["aria-label"]?.trim()?.isNotEmpty() == true
+
+    /** The buffer as released by a label of the element's own: every deferred heading named after all. */
+    fun releasedBuffer(): List<SemanticEvent> = deferred
+        .sortedByDescending { it.index }
+        .fold(buffer.toList()) { events, it -> events.inserting(it.index + 1, listOf(Text(it.name))) }
 }
 
-private val HEADING_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
+/** The own [name] of an empty heading whose open mark is at [index] of a control's buffer. */
+private class DeferredName(val index: Int, val name: String)
+
+private fun List<SemanticEvent>.inserting(index: Int, events: List<SemanticEvent>): List<SemanticEvent> =
+    take(index) + events + drop(index)
+
+private val HEADING_OR_CELL_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6", "th", "td")
+
+/** The roles [simplifyHtml] promotes to a heading or a table header or cell. */
+private val HEADING_OR_CELL_ROLES = setOf("heading", "columnheader", "rowheader", "cell")
 
 /**
- * Whether this element renders as a heading: by its tag, or by a
- * `role="heading"` on a generic container — the only place [simplifyHtml]
- * promotes that role to a heading (on an `<li>` it stays a list item, and a
- * name written into it would read as the item's text).
+ * Whether this element renders as a heading, a table header or a cell, named
+ * from its content: by its tag, unless a `presentation` role that holds has
+ * [simplifyHtml] unwrap it, or by a heading or cell role on a generic
+ * container — the only place [simplifyHtml] promotes one (on an `<li>` it
+ * stays a list item, and a name written into it would read as the item's
+ * text).
  */
-private fun Mark.isHeading(): Boolean =
-    name in HEADING_TAGS || (isGenericContainer() && explicitRole() == "heading")
+private fun Mark.isHeadingOrCell(): Boolean =
+    if (name in HEADING_OR_CELL_TAGS) !hasPresentationalRole()
+    else explicitRole() in HEADING_OR_CELL_ROLES && isGenericContainer()
 
 /** Elements whose whole point is to be activated by the reader. */
 private val ACTIONABLE_TAGS = setOf("a", "button", "summary")
@@ -289,48 +345,91 @@ public const val GRAPHIC_PLACEHOLDER_ALT: String = ":svg:"
 private val NAME_ATTRIBUTES = listOf("aria-label", "title")
 
 /**
- * A control or heading none of whose held events [rendersALabel] — the buffer
- * is only ever handed over here on that condition — with a label inserted where
- * a name or (for a control only) a vanishing graphic gives us something to say.
+ * An element none of whose held events [rendersALabel] — the buffer is only
+ * ever handed over here on that condition — with a label inserted where a name
+ * or (for a control only) a vanishing graphic gives us something to say: as
+ * the element's first child, or for a control wrapping an empty heading or
+ * cell ([labelPosition]) as that one's first child.
  */
-private fun labelled(
+private fun withLabel(
     element: NamedElement,
     svgMode: SvgMode,
+    refMode: RefMode,
 ): List<SemanticEvent> {
     val buffer = element.buffer
-    val open = buffer.first() as Mark
-    val name = open.accessibleName() ?: buffer.descendantName()
+    val open = element.open
+    val name = open.accessibleName() ?: if (element.actionable) buffer.descendantName() else null
     val label = when {
         name != null -> listOf(Text(name))
-        element.isControl && svgMode == SvgMode.RESOLVE && buffer.holdsAVanishingGraphic() -> listOf(
+        element.actionable && !element.holdsPlaceholder &&
+                svgMode == SvgMode.RESOLVE && buffer.holdsAVanishingGraphic() -> listOf(
             Mark("img", isTagged = open.isTagged,
                 attributes = mapOf("alt" to GRAPHIC_PLACEHOLDER_ALT)),
             Unmark("img", isTagged = open.isTagged),
         )
         else -> return buffer
     }
-    return listOf(open) + label + buffer.drop(1)
+    val position = if (element.actionable) buffer.labelPosition(refMode) else 1
+    // A heading left to this control's aria-label that is not the one taking
+    // the label is named by its own name after all.
+    val insertions = element.deferred
+        .map { it.index + 1 to listOf(Text(it.name)) }
+        .filter { it.first != position } + (position to label)
+    return insertions
+        .sortedByDescending { it.first }
+        .fold(buffer.toList()) { events, (index, inserted) -> events.inserting(index, inserted) }
 }
+
+/**
+ * Where a control's label goes in its held events: into the first heading or
+ * cell inside it, right after its open mark — a label beside it would leave the
+ * heading a bare `#` — unless that one sits in a control nested in between,
+ * whose content it is; else the control's own first child.
+ */
+private fun List<SemanticEvent>.labelPosition(refMode: RefMode): Int {
+    val nestedControls = ArrayDeque<Boolean>() // per open mark inside, whether it is a control
+    var openControls = 0
+    for (index in 1 until size) {
+        when (val event = this[index]) {
+            is Mark -> {
+                if (openControls == 0 && event.isHeadingOrCell()) return index + 1
+                val isControl = event.isControl(refMode)
+                if (isControl) openControls++
+                nestedControls.addLast(isControl)
+            }
+            is Unmark -> if (nestedControls.removeLastOrNull() == true) openControls--
+            else -> { /* text does not nest */ }
+        }
+    }
+    return 1
+}
+
+/**
+ * Whether this is the [GRAPHIC_PLACEHOLDER_ALT] image inserted into a nested
+ * control: it settles that control, but names no enclosing element.
+ */
+private fun SemanticEvent.isGraphicPlaceholder(): Boolean =
+    this is Mark && name == "img" && this["alt"] == GRAPHIC_PLACEHOLDER_ALT && "src" !in attributes
 
 /** The first non-blank [NAME_ATTRIBUTES] value on this mark, if any. */
 private fun Mark.accessibleName(): String? = NAME_ATTRIBUTES
     .firstNotNullOfOrNull { this[it]?.trim()?.takeIf { name -> name.isNotEmpty() } }
 
-/** The first non-blank accessible name on any descendant of the control. */
+/** The first non-blank accessible name on any descendant of a control (rule 2). */
 private fun List<SemanticEvent>.descendantName(): String? = asSequence()
     .drop(1)
     .filterIsInstance<Mark>()
     .firstNotNullOfOrNull { it.accessibleName() }
 
 /**
- * Whether this event, inside a control, reaches the output as the control's
- * label: non-blank text, an `img` with a non-blank `alt`, or an `<svg>` whose
+ * Whether this event, inside a control, heading or cell, reaches the output as
+ * that element's label: non-blank text, an `img` with a non-blank `alt`, or an `<svg>` whose
  * `aria-label` [resolveInlineGraphics] will turn into one downstream.
  */
 private fun SemanticEvent.rendersALabel(): Boolean = when (this) {
     // Ordinary content, or the text of an `<svg><title>` — that one names its
     // graphic, which resolveInlineGraphics turns into a labelled `img`
-    // downstream, so either way a label reaches the output and the control
+    // downstream, so either way a label reaches the output and the element
     // needs nothing from us.
     is Text -> !text.isHtmlBlank()
     is Mark -> when (name) {
@@ -344,7 +443,7 @@ private fun SemanticEvent.rendersALabel(): Boolean = when (this) {
 }
 
 /**
- * Whether the control holds a graphic that will **vanish** from the output — a
+ * Whether a control's held events hold a graphic that will **vanish** from the output — a
  * nameless `<svg>`, which [resolveInlineGraphics] drops as decorative, or an
  * unnamed `<img>` left without a usable `src` (an inline `data:` icon, a
  * `blob:` or `javascript:` URL), which [resolveLazyImages] drops — asked of

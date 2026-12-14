@@ -468,6 +468,250 @@ class LabelActionableElementsTest {
     }
 
     @Test
+    fun `should name an empty heading from the title of the link around it`() = runTest {
+        // given - the name sits on the wrapping link, not on the heading
+        // (issue #188): written beside the heading it would leave a bare `#`
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/", "title" to "Back to Bing") { "h1" { } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then - the name lands in the heading, which labels the link too
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/", "title" to "Back to Bing") { "h1" { +"Back to Bing" } }
+        }
+    }
+
+    @Test
+    fun `should mark a nameless graphic inside the heading a link wraps`() = runTest {
+        // given
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/") { "h1" { "svg" { "path"("d" to "M0 0") { } } } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/") {
+                "h1" {
+                    "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
+                    "svg" { "path"("d" to "M0 0") { } }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should not write a link's name into a heading inside a nested control`() = runTest {
+        // given - the heading belongs to the button, the link's name does not
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/card", "aria-label" to "Open card") {
+                "button" { "h2" { } }
+            }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/card", "aria-label" to "Open card") {
+                +"Open card"
+                "button" { "h2" { } }
+            }
+        }
+    }
+
+    @Test
+    fun `should name an empty heading from the aria-label of the link around it`() = runTest {
+        // given - the link's `aria-label` is its accessible name (accname step
+        // 2C), ahead of anything its content says, the heading's `title` included
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/", "aria-label" to "Bing home") {
+                "h1"("title" to "Back to Bing search") { }
+            }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/", "aria-label" to "Bing home") {
+                "h1"("title" to "Back to Bing search") { +"Bing home" }
+            }
+        }
+    }
+
+    @Test
+    fun `should name a heading from its own title when the link around it shows text`() = runTest {
+        // given - the link is labelled by its own text, so its `aria-label` is
+        // not inserted anywhere and the heading falls back on its own name
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/", "aria-label" to "Bing home") {
+                "h1"("title" to "Back to Bing search") { }
+                +"Search"
+            }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/", "aria-label" to "Bing home") {
+                "h1"("title" to "Back to Bing search") { +"Back to Bing search" }
+                +"Search"
+            }
+        }
+    }
+
+    @Test
+    fun `should keep a heading's own title beside a nested control's placeholder`() = runTest {
+        // given - the placeholder says only that a graphic was there; it is no
+        // name, so it must not settle the heading's own (issue #188)
+        val input = semanticEvents(tagged = true) {
+            "h2"("title" to "Docs") { "a"("href" to "/x") { "svg" { } } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "h2"("title" to "Docs") {
+                +"Docs"
+                "a"("href" to "/x") {
+                    "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
+                    "svg" { }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should name a link beside a nested control's placeholder`() = runTest {
+        // given
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/card", "aria-label" to "Open card") { "button" { "svg" { } } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/card", "aria-label" to "Open card") {
+                +"Open card"
+                "button" {
+                    "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
+                    "svg" { }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should not add a second placeholder around a nested control's`() = runTest {
+        // given - neither control has a name; one placeholder says it all
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/card") { "button" { "svg" { } } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/card") {
+                "button" {
+                    "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
+                    "svg" { }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should not name a heading from a descendant's name`() = runTest {
+        // given - a status badge, an abbreviation's expansion and an image's
+        // tooltip are no section titles (issue #188)
+        val input = semanticEvents(tagged = true) {
+            "h3" { "span"("aria-label" to "3 new") { } }
+            "h2" { "abbr"("title" to "World Wide Web") { } }
+            "h2" { "img"("title" to "Click to enlarge", "src" to "a.png") { } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs input
+    }
+
+    @Test
+    fun `should not name a heading whose presentational role unwraps it`() = runTest {
+        // given - simplifyHtml unwraps an `h2` whose `presentation` role holds,
+        // which would leave the name behind as body text; a global ARIA
+        // attribute undoes the role, so the second one stays a heading
+        val input = semanticEvents(tagged = true) {
+            "h2"("role" to "presentation", "title" to "Tip") { }
+            "h2"("role" to "presentation", "aria-label" to "Kept") { }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "h2"("role" to "presentation", "title" to "Tip") { }
+            "h2"("role" to "presentation", "aria-label" to "Kept") { +"Kept" }
+        }
+    }
+
+    @Test
+    fun `should name an empty table cell from its own title`() = runTest {
+        // given - a cell is named from its content, failing that from its
+        // `title`, like a heading (issue #188)
+        val input = semanticEvents(tagged = true) {
+            "table" {
+                "tr" {
+                    "th"("title" to "Status") { }
+                    "div"("role" to "columnheader", "title" to "Owner") { }
+                }
+                "tr" {
+                    "td"("title" to "Passed") { "span"("class" to "icon-ok") { } }
+                    "td" { "span"("title" to "Tooltip") { } }
+                }
+            }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "table" {
+                "tr" {
+                    "th"("title" to "Status") { +"Status" }
+                    "div"("role" to "columnheader", "title" to "Owner") { +"Owner" }
+                }
+                "tr" {
+                    "td"("title" to "Passed") {
+                        +"Passed"
+                        "span"("class" to "icon-ok") { }
+                    }
+                    "td" { "span"("title" to "Tooltip") { } }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `should label an option named only by its own aria-label`() = runTest {
         // given - a combobox suggestion (issue #108) whose visible text sat in
         // an `aria-hidden` span that applyAccessibility has already dropped:
