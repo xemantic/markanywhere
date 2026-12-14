@@ -1044,6 +1044,75 @@ class MarkdownRenderingTest {
     }
 
     @Test
+    fun `should escape the href labelling an empty link as the text of a label`() = runTest {
+        // given — balanced brackets are label content, so the label path
+        // leaves them as they are
+        val flow = semanticEvents { "p" { "a"("href" to "/q?a[]=1") { } } }
+        val expected = semanticEvents { "p" { "a"("href" to "/q?a[]=1") { +"/q?a[]=1" } } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs expected.renderMarkdown()
+        markdown sameAs "[/q?a[]=1](/q?a[]=1)"
+    }
+
+    @Test
+    fun `should drop an emphasis span holding only an empty code span`() = runTest {
+        // given
+        val flow = semanticEvents {
+            "p" {
+                +"a "
+                "strong" { "code" { } }
+                +" b"
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "a  b"
+    }
+
+    @Test
+    fun `should label a link holding only whitespace with its href`() = runTest {
+        // given
+        val flow = semanticEvents { "p" { "a"("href" to "/x") { +" " } } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "[/x](/x)"
+    }
+
+    @Test
+    fun `should label a link holding only an empty code span with its href`() = runTest {
+        // given
+        val flow = semanticEvents { "p" { "a"("href" to "/x") { +" "; "code" { } } } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "[/x](/x)"
+    }
+
+    @Test
+    fun `should keep an empty code span in a fenced code block`() = runTest {
+        // given
+        val flow = semanticEvents { "pre" { "code" { } } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "```\n```"
+    }
+
+    @Test
     fun `should drop an empty link with no href`() = runTest {
         // given
         val flow = semanticEvents {

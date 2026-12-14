@@ -679,6 +679,120 @@ class InlineSyntaxEscapingRoundTripTest {
         assertMarkdownFixpoint(markdown)
     }
 
+    // An empty span has no Markdown form, so the tests below expect it to be
+    // written as if it were not in the stream at all: the text around it
+    // escaped for what actually follows, an emphasis closer kept
+    // right-flanking, a span holding only the empty one dropped with it, and
+    // an empty link labelled with its href as label text (issue #218).
+
+    @Test
+    fun `should escape a character reference split by an empty code span`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +"a&"; "code" { }; +"amp; b" } }
+        val expected = semanticEvents { "p" { +"a&amp; b" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should escape a star before an empty code span for the text after it`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +"a*"; "code" { }; +"b "; "em" { +"c" } } }
+        val expected = semanticEvents { "p" { +"a*b "; "em" { +"c" } } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should escape a dollar before an empty code span for the text after it`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +$$"a$"; "code" { }; +" b" } }
+        val expected = semanticEvents { "p" { +$$"a$ b" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should keep a closer after punctuation right-flanking across an empty code span`() = runTest {
+        // given
+        val events = semanticEvents { "p" { "strong" { +"Price:" }; "code" { }; +"5" } }
+        val expected = semanticEvents { "p" { "strong" { +"Price:" }; +"5" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should keep a closer after punctuation right-flanking across an empty link with no href`() = runTest {
+        // given
+        val events = semanticEvents { "p" { "strong" { +"Price:" }; "a" { }; +"5" } }
+        val expected = semanticEvents { "p" { "strong" { +"Price:" }; +"5" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should drop an emphasis span holding only an empty code span`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +"a "; "strong" { "code" { } }; +" b "; "em" { "code" { } }; +"c" } }
+        val expected = semanticEvents { "p" { +"a  b c" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should escape the href labelling an empty link as label text`() = runTest {
+        // given
+        val events = semanticEvents {
+            "p" {
+                "mark" { "a"("href" to "/?a=1") { } }
+                +" "
+                "em" { "a"("href" to "/a*b") { } }
+            }
+        }
+        val expected = semanticEvents {
+            "p" {
+                "mark" { "a"("href" to "/?a=1") { +"/?a=1" } }
+                +" "
+                "em" { "a"("href" to "/a*b") { +"/a*b" } }
+            }
+        }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should label a link holding only whitespace with its href`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +"a "; "a"("href" to "/x") { +" " }; +" b" } }
+        val expected = semanticEvents { "p" { +"a "; "a"("href" to "/x") { +"/x" }; +" b" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs expected.renderMarkdown()
+        assertMarkdownFixpoint(markdown)
+    }
+
     @Test
     fun `should escape a dollar before a char written escaped`() = runTest {
         // given — `$\<` would open math

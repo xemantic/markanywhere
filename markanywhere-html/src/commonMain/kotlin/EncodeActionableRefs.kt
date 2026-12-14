@@ -551,6 +551,22 @@ private suspend fun FlowCollector<SemanticEvent>.emitEncodedLink(
             "href" to encode(ref, open["href"] ?: "")
         }
     emit(open.copy(attributes = attributes))
+    // The renderer labels a link with nothing to click by its href (issue
+    // #218), which the encoded destination would turn into `ref:<id>:<href>`
+    // label text — so the original href is written as the label here, where
+    // it is still known. Same rule as the renderer's: no content but
+    // whitespace and empty code spans. An href-less one is left to the
+    // renderer.
+    val href = open["href"] ?: ""
+    val close = buffer[end - 1].takeIf { end - 1 > start && it is Unmark && it.name == "a" }
+    val contentEnd = if (close != null) end - 1 else end
+    if (!wrapsBlockContent && href.isNotEmpty() &&
+        (start + 1 until contentEnd).all { buffer[it].rendersNoLabel() }
+    ) {
+        emit(SemanticEvent.Text(href))
+        if (close != null) emit(close)
+        return
+    }
     var i = start + 1
     while (i < end) {
         val event = buffer[i]
@@ -563,6 +579,15 @@ private suspend fun FlowCollector<SemanticEvent>.emitEncodedLink(
             i++
         }
     }
+}
+
+// Whether [this] event inside a link writes nothing the renderer counts as a
+// label: whitespace, or the mark of a code span (its content is judged on its
+// own).
+private fun SemanticEvent.rendersNoLabel(): Boolean = when (this) {
+    is Text -> text.isBlank()
+    is Mark -> !isTagged && name == "code"
+    is Unmark -> !isTagged && name == "code"
 }
 
 // Index just past the matching </a> of the <a> mark at [start], or [end] when

@@ -132,9 +132,6 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     // re-parsing as one (see closePendingInline and openInline).
     var lastChar = '\n'
     var closerChar: Char? = null
-    // lastChar and closerChar before the inline code span open now (code
-    // spans never nest), restored when the span turns out empty and is dropped.
-    var codeOpenedAfter: Pair<Char, Char?> = '\n' to null
 
     val eventBuffer = StringBuilder()
     var hasPendingNewline = false
@@ -1547,7 +1544,6 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                         // Inline code content is captured so the backtick fence
                         // length (and any space padding) can be chosen once the
                         // full content is known — see renderInlineCode.
-                        codeOpenedAfter = lastChar to closerChar
                         openLabelBuffer(before = '`')
                     }
                     blockStack.addLast(Code)
@@ -1562,13 +1558,11 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                     openInline(event.name, emphasisDelimiter(event.name)!!)
 
                 "a" -> {
-                    val openedAfter = lastChar to closerChar
                     openLabelBuffer(before = '[')
                     blockStack.addLast(
                         BlockFrame.Link(
                             href = event.attributes["href"] ?: "",
-                            attributes = event.attributes,
-                            openedAfter = openedAfter
+                            attributes = event.attributes
                         )
                     )
                 }
@@ -1698,15 +1692,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                             inPreCode = false
                         } else {
                             val content = labelBuffers.removeLast().toString()
-                            if (content.isEmpty()) {
-                                // An empty span has no Markdown form: a bare
-                                // double backtick opens a span that pairs with
-                                // a later one in the paragraph (issue #218).
-                                // Nothing is written, so what follows meets what
-                                // preceded it.
-                                lastChar = codeOpenedAfter.first
-                                closerChar = codeOpenedAfter.second
-                            } else writeRaw(renderInlineCode(content))
+                            writeRaw(renderInlineCode(content))
                         }
                     }
 
@@ -1738,23 +1724,8 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                             ensureLineStart()
                             lastBlock = BLOCK_TAG
                         } else {
-                            val label = takeLabel(link).ifEmpty {
-                                // An empty label leaves nothing to click, so the
-                                // href stands in for it, as a browser shows it
-                                // for an autolink (issue #218). An href-less one
-                                // is nothing at all.
-                                if (link.href.isEmpty()) "" else {
-                                    val context = textContext()
-                                    if (context == TEXT_VERBATIM) link.href
-                                    else escapeAltText(link.href, entities = context == TEXT_RAW_OR_MARKDOWN)
-                                }
-                            }
-                            if (label.isNotEmpty() || link.href.isNotEmpty()) {
-                                writeRaw("[$label](${link.href})")
-                            } else {
-                                lastChar = link.openedAfter.first
-                                closerChar = link.openedAfter.second
-                            }
+                            val label = takeLabel(link)
+                            writeRaw("[$label](${link.href})")
                         }
                     }
 
@@ -1993,7 +1964,66 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         }
     }
 
-    collect { route(it) }
+    // An empty inline span has no Markdown form: a bare double backtick opens
+    // a code span pairing with a later one in the paragraph, and `[](/x)` is
+    // a link with nothing to click (issue #218). So an empty code span is
+    // taken out of the stream before anything sees it, and an empty link —
+    // also one holding only whitespace — gets its href as its label text (or
+    // is taken out too, when it has no href). Doing it on the events, ahead of
+    // every lookahead, means the text before the span is escaped for what
+    // actually follows it, a closer before it stays right-flanking, an
+    // emphasis span holding only it is dropped like any empty one, and the
+    // href is escaped as the label text a re-render reads it as. Held: the
+    // span's mark, and for a link the whitespace after it, until the next
+    // event tells whether it is empty.
+    val heldSpan = mutableListOf<SemanticEvent>()
+    var preDepth = 0
+
+    fun SemanticEvent.opensElidableSpan(): Boolean =
+        this is Mark && !isTagged && frontmatter == null &&
+            (name == "a" || (name == "code" && preDepth == 0))
+
+    suspend fun flushHeldSpans() {
+        for (held in heldSpan) route(held)
+        heldSpan.clear()
+    }
+
+    suspend fun elide(event: SemanticEvent) {
+        if (heldSpan.isNotEmpty()) {
+            val openIndex = heldSpan.indexOfLast { it is Mark }
+            val open = heldSpan[openIndex] as Mark
+            when {
+                // An empty code span in an otherwise empty link is held too.
+                event.opensElidableSpan() -> {
+                    heldSpan += event
+                    return
+                }
+                open.name == "a" && event is Text && event.text.isBlank() -> {
+                    heldSpan += event
+                    return
+                }
+                event is Unmark && event.name == open.name -> {
+                    while (heldSpan.size > openIndex) heldSpan.removeLast()
+                    val href = open.attributes["href"] ?: ""
+                    if (open.name == "a" && href.isNotEmpty()) {
+                        flushHeldSpans()
+                        route(open)
+                        route(SemanticEvent.Text(href))
+                        route(event)
+                    }
+                    return
+                }
+                else -> flushHeldSpans()
+            }
+        }
+        if (event is Mark && !event.isTagged && event.name == "pre") preDepth++
+        if (event is Unmark && !event.isTagged && event.name == "pre") preDepth--
+        if (event.opensElidableSpan()) heldSpan += event else route(event)
+    }
+
+    collect { elide(it) }
+    // A span left open by an unbalanced stream.
+    flushHeldSpans()
 
     // An inline raw tag left open by an unbalanced stream.
     while (true) {
@@ -2064,9 +2094,6 @@ private sealed interface BlockFrame {
     class Link(
         val href: String,
         val attributes: Map<String, String>,
-        // lastChar and closerChar before its `[`, restored when nothing is
-        // written for it (an empty link with no href).
-        val openedAfter: Pair<Char, Char?> = '\n' to null,
         var rawMode: Boolean = false,
         // Spilled inline on a heading's line (see spillActiveLinks), so its
         // `</a>` closes there too instead of as a block-level tag.

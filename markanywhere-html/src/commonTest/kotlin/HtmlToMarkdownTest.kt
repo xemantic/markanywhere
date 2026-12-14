@@ -139,6 +139,30 @@ class HtmlToMarkdownTest {
     }
 
     @Test
+    fun `should label an empty actionable link with its href, not its encoded destination`() = runTest {
+        // given - a link with nothing to click; the renderer labels an empty
+        // link with its href, which in RefMode.ENCODE is the ref destination
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "p" {
+                    +"Next "
+                    "a"("href" to "/x", AccessibilityAnnotations.REF to "5") { }
+                    +" end"
+                }
+            }
+        }
+
+        // when
+        val encoded = page.transformHtmlToMarkdown().renderMarkdown()
+        val stripped = page.transformHtmlToMarkdown(refMode = RefMode.STRIP).renderMarkdown()
+
+        // then
+        encoded sameAs "Next [/x](ref:5:/x) end"
+        stripped sameAs "Next [/x](/x) end"
+        flowOf(encoded).parse().renderMarkdown() sameAs encoded
+    }
+
+    @Test
     fun `should not label an a without href whose ref is stripped`() = runTest {
         // given - an icon-only scripted placeholder the capture found actionable
         val page = semanticEvents(tagged = true) {
