@@ -109,6 +109,27 @@ class StaxXmlParserTest : XmlParserTest() {
     }
 
     @Test
+    fun `DIVERGENCE - should report nothing of the preface of a DOCTYPE it stops at`() = runTest {
+        // given — character data before a DOCTYPE, after which the read stops;
+        // the JDK reader drops the text run the error interrupts, where
+        // MarkanywhereXmlParser reports it
+        val prefaces = listOf(
+            "Here it is: ",
+            "&amp;",
+            "<![CDATA[x]]>",
+            "]]"
+        )
+
+        prefaces.forEach { preface ->
+            // when
+            val events = parse("$preface<!DOCTYPE a><a>x</a>").toList()
+
+            // then
+            assert((preface to events) == (preface to emptyList<SemanticEvent>()))
+        }
+    }
+
+    @Test
     fun `DIVERGENCE - should report nothing until the first five characters of the document arrive`() = runTest(timeout = 30.seconds) {
         // given — a document whose opening tag is shorter than the `<?xml` the
         // JDK reader looks ahead for at the document start (MarkanywhereXmlParser

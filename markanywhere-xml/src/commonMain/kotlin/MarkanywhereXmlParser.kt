@@ -165,8 +165,9 @@ private class XmlDocumentReader(
     /**
      * Whether nothing but whitespace, comments and processing instructions has
      * been read — no element, no character data and no DOCTYPE — so a DOCTYPE
-     * may follow. Cleared wherever character data is appended, and besides at
-     * the opening of a CDATA section, which an empty one never appends to.
+     * may follow. Cleared wherever character data is appended, at the opening
+     * of a CDATA section, which an empty one never appends to, at the start of
+     * an element and at the start of a DOCTYPE.
      */
     private var isDoctypeAllowed = true
 

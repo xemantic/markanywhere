@@ -766,10 +766,10 @@ abstract class XmlParserTest {
             // when
             val events = parse("$prolog<!DOCTYPE a [<!ENTITY x 'y'>]><a>text</a>").toList()
 
-            // then — the prolog in each assertion names the failing case
-            assert(prolog.isNotEmpty() && events.markNames().isEmpty())
-            assert(prolog.isNotEmpty() && "text" !in events.textContent())
-            assert(prolog.isNotEmpty() && events.isBalanced())
+            // then — paired with the prolog, so that a failure names it
+            assert((prolog to events.markNames()) == (prolog to emptyList<String>()))
+            assert((prolog to ("text" in events.textContent())) == (prolog to false))
+            assert((prolog to events.isBalanced()) == (prolog to true))
         }
     }
 

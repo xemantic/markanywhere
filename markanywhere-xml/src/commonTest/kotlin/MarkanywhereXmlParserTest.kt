@@ -315,6 +315,26 @@ class MarkanywhereXmlParserTest : XmlParserTest() {
     }
 
     @Test
+    fun `should report the preface of a DOCTYPE it stops at`() = runTest {
+        // given — character data before a DOCTYPE, after which the read stops
+        // (StaxXmlParser drops the interrupted text run and reports nothing)
+        val prefaces = listOf(
+            "Here it is: " to "Here it is: ",
+            "&amp;" to "&",
+            "<![CDATA[x]]>" to "x",
+            "]]" to "]]"
+        )
+
+        prefaces.forEach { (preface, text) ->
+            // when
+            val events = parse("$preface<!DOCTYPE a><a>x</a>").toList()
+
+            // then
+            assert((preface to events) == (preface to listOf(SemanticEvent.Text(text))))
+        }
+    }
+
+    @Test
     fun `DIVERGENCE - should skip a DOCTYPE whose internal subset holds brackets in a comment and an instruction`() = runTest {
         // when — a `]` followed by `>` inside a comment or an instruction ends
         // nothing. The JDK's StAX, with DTD support off, ends the DOCTYPE at the
