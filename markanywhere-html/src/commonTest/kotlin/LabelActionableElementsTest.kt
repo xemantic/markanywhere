@@ -783,13 +783,18 @@ class LabelActionableElementsTest {
     }
 
     @Test
-    fun `should apply the heading rules to a focusable heading`() = runTest {
-        // given - an SPA router makes the page h1 focusable, which gives it a
-        // ref; it still renders as a heading, not as a control needing a label
+    fun `should label an actionable heading or cell by the control rules`() = runTest {
+        // given - an SPA router's focusable h1, a sortable header, a clickable
+        // cell: each carries a ref or an interactive role, so it must never
+        // render with an empty label, whatever its tag
         val input = semanticEvents(tagged = true) {
-            "h1"("tabindex" to "-1", AccessibilityAnnotations.REF to "4") { "svg" { } }
-            "h1"("tabindex" to "-1", AccessibilityAnnotations.REF to "5") {
-                "span"("aria-label" to "3 new") { }
+            "h1"("tabindex" to "-1", AccessibilityAnnotations.REF to "1") { "svg" { } }
+            "h2"("role" to "button") { "svg" { } }
+            "table" {
+                "tr" {
+                    "th"(AccessibilityAnnotations.REF to "5") { "span"("title" to "Sort") { } }
+                    "td"(AccessibilityAnnotations.REF to "6") { "svg" { } }
+                }
             }
         }
 
@@ -797,7 +802,98 @@ class LabelActionableElementsTest {
         val output = input.labelActionableElements()
 
         // then
-        output sameAs input
+        output sameAs semanticEvents(tagged = true) {
+            "h1"("tabindex" to "-1", AccessibilityAnnotations.REF to "1") {
+                "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
+                "svg" { }
+            }
+            "h2"("role" to "button") {
+                "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
+                "svg" { }
+            }
+            "table" {
+                "tr" {
+                    "th"(AccessibilityAnnotations.REF to "5") {
+                        +"Sort"
+                        "span"("title" to "Sort") { }
+                    }
+                    "td"(AccessibilityAnnotations.REF to "6") {
+                        "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
+                        "svg" { }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should write a link's name only into a heading simplify promotes`() = runTest {
+        // given - a heading role on a button or a list item is no heading
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/card", "aria-label" to "Open card") { "button"("role" to "heading") { } }
+            "a"("href" to "/list", "aria-label" to "List") { "ul" { "li"("role" to "heading") { } } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/card", "aria-label" to "Open card") {
+                +"Open card"
+                "button"("role" to "heading") { }
+            }
+            "a"("href" to "/list", "aria-label" to "List") {
+                +"List"
+                "ul" { "li"("role" to "heading") { } }
+            }
+        }
+    }
+
+    @Test
+    fun `should not write a link's name into a heading inside a cell`() = runTest {
+        // given
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/a", "title" to "L") { "div"("role" to "cell") { "h3" { } } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/a", "title" to "L") {
+                +"L"
+                "div"("role" to "cell") { "h3" { } }
+            }
+        }
+    }
+
+    @Test
+    fun `should not let a label inside a cell settle the link around it`() = runTest {
+        // given - the renderer moves the cell, and the button's label with it,
+        // out of the link
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/x") {
+                "div"("role" to "cell") { "button"("aria-label" to "Sort") { "svg" { } } }
+            }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/x") {
+                +"Sort"
+                "div"("role" to "cell") {
+                    "button"("aria-label" to "Sort") {
+                        +"Sort"
+                        "svg" { }
+                    }
+                }
+            }
+        }
     }
 
     @Test

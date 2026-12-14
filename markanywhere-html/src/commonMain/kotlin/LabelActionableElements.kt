@@ -92,13 +92,15 @@ import kotlinx.coroutines.flow.flow
  * tooltip (`<h3><span aria-label="3 new">`), not a section title — an empty
  * control is a ref that says nothing about what it does, an empty heading is
  * only an empty heading. Nor does rule 3: the placeholder says "a picture to
- * click", and a heading is not clicked. A heading is not itself a control, and
- * a focusable one (an SPA router's `<h1 tabindex="-1">`, which carries a ref)
- * is still judged as a heading. The name inserted into a heading is content of
- * a control around it — the Bing logo link `<a><h1 title>` is labelled once, by
+ * click", and a heading is not clicked. All this holds for a heading or cell
+ * that is not itself a control: an actionable one (an SPA router's focusable
+ * `<h1 tabindex="-1">`, which carries a ref, or a sortable `<th>`) is labelled
+ * by the control rules, so it never renders empty. The name inserted into a
+ * heading is content of a control around it — the Bing logo link `<a><h1 title>` is labelled once, by
  * its heading, rather than getting a second copy of the name beside it. Not so
- * for a cell: the renderer moves a cell out of a link, so a name inserted into
- * one labels no control around it. A heading or cell *role* counts only where
+ * for a cell: the renderer moves a cell out of a link, so nothing inside one —
+ * its text, its inserted name, a label inserted into a control in it — labels
+ * a control around it. A heading or cell *role* counts only where
  * [simplifyHtml] promotes it ([BlockRoleContext]), never in running text, where
  * the name would be flattened into the paragraph.
  *
@@ -136,6 +138,14 @@ public fun Flow<SemanticEvent>.labelActionableElements(
     val displays = CapturedDisplayReader()
     val blockRoles = BlockRoleContext()
 
+    // Holds an event in the innermost unsettled frame at or below [level]
+    // without letting it settle anything: a cell's content, which the
+    // renderer moves out of a link around the cell.
+    suspend fun hold(event: SemanticEvent, level: Int) {
+        val holder = (level downTo 0).firstOrNull { !frames[it].settled }
+        if (holder == null) emit(event) else frames[holder].buffer += event
+    }
+
     suspend fun pass(event: SemanticEvent, level: Int) {
         if (level < 0) {
             emit(event)
@@ -143,15 +153,20 @@ public fun Flow<SemanticEvent>.labelActionableElements(
         }
         val frame = frames[level]
         when {
-            frame.settled -> pass(event, level - 1)
+            frame.settled -> if (frame.kind == CELL) hold(event, level - 1) else pass(event, level - 1)
             frame.kind != CONTROL && event.isGraphicPlaceholder() -> frame.buffer.add(event)
             event.rendersALabel() -> {
                 frame.settled = true
                 val held = frame.releasedBuffer()
                 frame.buffer.clear()
                 frame.deferred.clear()
-                held.forEach { pass(it, level - 1) }
-                pass(event, level - 1)
+                if (frame.kind == CELL) {
+                    held.forEach { hold(it, level - 1) }
+                    hold(event, level - 1)
+                } else {
+                    held.forEach { pass(it, level - 1) }
+                    pass(event, level - 1)
+                }
             }
             else -> frame.buffer.add(event)
         }
@@ -162,7 +177,9 @@ public fun Flow<SemanticEvent>.labelActionableElements(
     // labels nothing, since the renderer moves a cell out of a link.
     suspend fun release(closed: NamedElement) {
         if (closed.settled) {
-            closed.buffer.forEach { pass(it, frames.lastIndex) }
+            closed.buffer.forEach {
+                if (closed.kind == CELL) hold(it, frames.lastIndex) else pass(it, frames.lastIndex)
+            }
             return
         }
         val parent = frames.lastOrNull()
@@ -174,11 +191,7 @@ public fun Flow<SemanticEvent>.labelActionableElements(
                 parent.deferred += DeferredName(parent.buffer.size, ownName)
                 closed.buffer.forEach { pass(it, frames.lastIndex) }
             }
-            closed.kind == CELL -> {
-                val events = withLabel(closed, svgMode, refMode)
-                val holder = frames.lastOrNull { !it.settled }
-                if (holder != null) holder.buffer += events else events.forEach { emit(it) }
-            }
+            closed.kind == CELL -> withLabel(closed, svgMode, refMode).forEach { hold(it, frames.lastIndex) }
             else -> withLabel(closed, svgMode, refMode).forEach { pass(it, frames.lastIndex) }
         }
     }
@@ -263,23 +276,24 @@ private val HEADING_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 private val CELL_TAGS = setOf("th", "td")
 
 /** The roles [simplifyHtml] promotes to a table header or cell. */
-private val CELL_ROLES = setOf("columnheader", "rowheader", "cell")
+private val CELL_ROLES = setOf("columnheader", "rowheader", "cell", "gridcell")
 
 /**
- * What this element is to this operator, if anything: a heading or cell first —
- * by its tag, unless a `presentation` role that holds has [simplifyHtml] unwrap
- * it, or by a heading or cell role on a generic container where
- * [BlockRoleContext] says simplify promotes it ([promotesBlockRole]; on an
- * `<li>` the role stays a list item's, in a paragraph it is flattened into the
- * text) — and only otherwise a control ([isControl]): a focusable heading
- * carries a ref, yet renders as a heading.
+ * What this element is to this operator, if anything: a control ([isControl])
+ * first, whatever its tag — a focusable heading or a clickable cell must never
+ * render with an empty label, so it keeps the control rules (a descendant's
+ * name, the placeholder); otherwise a heading or cell — by its tag, unless a
+ * `presentation` role that holds has [simplifyHtml] unwrap it, or by a heading
+ * or cell role on a generic container where [BlockRoleContext] says simplify
+ * promotes it ([promotesBlockRole]; on an `<li>` the role stays a list item's,
+ * in a paragraph it is flattened into the text).
  */
 private fun Mark.namedKind(refMode: RefMode, promotesBlockRole: Boolean): NamedKind? = when {
+    isControl(refMode) -> CONTROL
     name in HEADING_TAGS && !hasPresentationalRole() -> HEADING
     name in CELL_TAGS && !hasPresentationalRole() -> CELL
     promotesBlockRole && explicitRole() == "heading" -> HEADING
     promotesBlockRole && explicitRole() in CELL_ROLES -> CELL
-    isControl(refMode) -> CONTROL
     else -> null
 }
 
@@ -422,21 +436,22 @@ private fun withLabel(
 /**
  * Where a control's label goes in its held events: into the first heading
  * inside it, right after its open mark — a label beside it would leave the
- * heading a bare `#` — unless that one sits in a control nested in between,
- * whose content it is; else the control's own first child. Never into a cell,
- * which the renderer moves out of the link. A heading *role* counts here even
- * in running text, where nothing tells it apart any more: simplify unwraps it
- * there, and the label is still the control's content.
+ * heading a bare `#` — unless that one sits in a control or a cell nested in
+ * between, whose content it is; else the control's own first child. Never into
+ * a cell, which the renderer moves out of the link. A heading *role* counts on
+ * a generic container even in running text, where nothing tells it apart any
+ * more: simplify unwraps it there, and the label is still the control's
+ * content.
  */
 private fun List<SemanticEvent>.labelPosition(refMode: RefMode): Int {
-    val nestedControls = ArrayDeque<Boolean>() // per open mark inside, whether it is a control
+    val nestedControls = ArrayDeque<Boolean>() // per open mark inside, whether it is a control or cell
     var openControls = 0
     for (index in 1 until size) {
         when (val event = this[index]) {
             is Mark -> {
-                val kind = event.namedKind(refMode, promotesBlockRole = true)
+                val kind = event.namedKind(refMode, promotesBlockRole = event.isGenericContainer())
                 if (openControls == 0 && kind == HEADING) return index + 1
-                val isControl = kind == CONTROL
+                val isControl = kind == CONTROL || kind == CELL
                 if (isControl) openControls++
                 nestedControls.addLast(isControl)
             }
