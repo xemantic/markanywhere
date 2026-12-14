@@ -1,0 +1,32 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-yaml>
+final class com.xemantic.markanywhere.yaml/YamlParser { // com.xemantic.markanywhere.yaml/YamlParser|null[0]
+    constructor <init>(kotlinx.coroutines.flow/FlowCollector<com.xemantic.markanywhere/SemanticEvent>) // com.xemantic.markanywhere.yaml/YamlParser.<init>|<init>(kotlinx.coroutines.flow.FlowCollector<com.xemantic.markanywhere.SemanticEvent>){}[0]
+
+    final suspend fun finish() // com.xemantic.markanywhere.yaml/YamlParser.finish|finish(){}[0]
+    final suspend fun line(kotlin/String) // com.xemantic.markanywhere.yaml/YamlParser.line|line(kotlin.String){}[0]
+}
+
+final class com.xemantic.markanywhere.yaml/YamlWriter { // com.xemantic.markanywhere.yaml/YamlWriter|null[0]
+    constructor <init>(kotlin/Function1<kotlin/String, kotlin/Unit>) // com.xemantic.markanywhere.yaml/YamlWriter.<init>|<init>(kotlin.Function1<kotlin.String,kotlin.Unit>){}[0]
+
+    final val depth // com.xemantic.markanywhere.yaml/YamlWriter.depth|{}depth[0]
+        final fun <get-depth>(): kotlin/Int // com.xemantic.markanywhere.yaml/YamlWriter.depth.<get-depth>|<get-depth>(){}[0]
+
+    final fun collect(com.xemantic.markanywhere/SemanticEvent) // com.xemantic.markanywhere.yaml/YamlWriter.collect|collect(com.xemantic.markanywhere.SemanticEvent){}[0]
+}
+
+final const val com.xemantic.markanywhere.yaml/YAML_VERBATIM_TYPE // com.xemantic.markanywhere.yaml/YAML_VERBATIM_TYPE|{}YAML_VERBATIM_TYPE[0]
+    final fun <get-YAML_VERBATIM_TYPE>(): kotlin/String // com.xemantic.markanywhere.yaml/YAML_VERBATIM_TYPE.<get-YAML_VERBATIM_TYPE>|<get-YAML_VERBATIM_TYPE>(){}[0]
+
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.yaml/asYaml(): kotlinx.coroutines.flow/Flow<kotlin/String> // com.xemantic.markanywhere.yaml/asYaml|asYaml@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<kotlin/String>).com.xemantic.markanywhere.yaml/parseYaml(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.yaml/parseYaml|parseYaml@kotlinx.coroutines.flow.Flow<kotlin.String>(){}[0]
+final fun com.xemantic.markanywhere.yaml/isYamlKeyLine(kotlin/String): kotlin/Boolean // com.xemantic.markanywhere.yaml/isYamlKeyLine|isYamlKeyLine(kotlin.String){}[0]
+final fun com.xemantic.markanywhere.yaml/yamlKeyLineKeyOrNull(kotlin/String): kotlin/String? // com.xemantic.markanywhere.yaml/yamlKeyLineKeyOrNull|yamlKeyLineKeyOrNull(kotlin.String){}[0]
+final suspend fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.yaml/renderYaml(): kotlin/String // com.xemantic.markanywhere.yaml/renderYaml|renderYaml@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]

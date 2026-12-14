@@ -1,0 +1,127 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-dump>
+final enum class com.xemantic.markanywhere.dump/CaptureFormat : kotlin/Enum<com.xemantic.markanywhere.dump/CaptureFormat> { // com.xemantic.markanywhere.dump/CaptureFormat|null[0]
+    enum entry LAYOUT // com.xemantic.markanywhere.dump/CaptureFormat.LAYOUT|null[0]
+
+    final val entries // com.xemantic.markanywhere.dump/CaptureFormat.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.xemantic.markanywhere.dump/CaptureFormat> // com.xemantic.markanywhere.dump/CaptureFormat.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val marker // com.xemantic.markanywhere.dump/CaptureFormat.marker|{}marker[0]
+        final fun <get-marker>(): kotlin/String // com.xemantic.markanywhere.dump/CaptureFormat.marker.<get-marker>|<get-marker>(){}[0]
+
+    final fun valueOf(kotlin/String): com.xemantic.markanywhere.dump/CaptureFormat // com.xemantic.markanywhere.dump/CaptureFormat.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.xemantic.markanywhere.dump/CaptureFormat> // com.xemantic.markanywhere.dump/CaptureFormat.values|values#static(){}[0]
+
+    final object Companion { // com.xemantic.markanywhere.dump/CaptureFormat.Companion|null[0]
+        final fun of(kotlin/String?): com.xemantic.markanywhere.dump/CaptureFormat? // com.xemantic.markanywhere.dump/CaptureFormat.Companion.of|of(kotlin.String?){}[0]
+    }
+}
+
+final enum class com.xemantic.markanywhere.dump/UnrecordedDisplay : kotlin/Enum<com.xemantic.markanywhere.dump/UnrecordedDisplay> { // com.xemantic.markanywhere.dump/UnrecordedDisplay|null[0]
+    enum entry GRAPHIC // com.xemantic.markanywhere.dump/UnrecordedDisplay.GRAPHIC|null[0]
+    enum entry NO_BOX // com.xemantic.markanywhere.dump/UnrecordedDisplay.NO_BOX|null[0]
+
+    final val entries // com.xemantic.markanywhere.dump/UnrecordedDisplay.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.xemantic.markanywhere.dump/UnrecordedDisplay> // com.xemantic.markanywhere.dump/UnrecordedDisplay.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.xemantic.markanywhere.dump/UnrecordedDisplay // com.xemantic.markanywhere.dump/UnrecordedDisplay.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.xemantic.markanywhere.dump/UnrecordedDisplay> // com.xemantic.markanywhere.dump/UnrecordedDisplay.values|values#static(){}[0]
+}
+
+final class com.xemantic.markanywhere.dump/CapturedFormControl { // com.xemantic.markanywhere.dump/CapturedFormControl|null[0]
+    constructor <init>(kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/String?) // com.xemantic.markanywhere.dump/CapturedFormControl.<init>|<init>(kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.String?){}[0]
+
+    final val attributes // com.xemantic.markanywhere.dump/CapturedFormControl.attributes|{}attributes[0]
+        final fun <get-attributes>(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.xemantic.markanywhere.dump/CapturedFormControl.attributes.<get-attributes>|<get-attributes>(){}[0]
+    final val text // com.xemantic.markanywhere.dump/CapturedFormControl.text|{}text[0]
+        final fun <get-text>(): kotlin/String? // com.xemantic.markanywhere.dump/CapturedFormControl.text.<get-text>|<get-text>(){}[0]
+}
+
+final class com.xemantic.markanywhere.dump/FormControlState { // com.xemantic.markanywhere.dump/FormControlState|null[0]
+    constructor <init>(kotlin/String? = ..., kotlin/Boolean? = ..., kotlin/Boolean? = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., kotlin/String? = ...) // com.xemantic.markanywhere.dump/FormControlState.<init>|<init>(kotlin.String?;kotlin.Boolean?;kotlin.Boolean?;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.String>?;kotlin.String?){}[0]
+
+    final val checked // com.xemantic.markanywhere.dump/FormControlState.checked|{}checked[0]
+        final fun <get-checked>(): kotlin/Boolean? // com.xemantic.markanywhere.dump/FormControlState.checked.<get-checked>|<get-checked>(){}[0]
+    final val masked // com.xemantic.markanywhere.dump/FormControlState.masked|{}masked[0]
+        final fun <get-masked>(): kotlin/Boolean // com.xemantic.markanywhere.dump/FormControlState.masked.<get-masked>|<get-masked>(){}[0]
+    final val select // com.xemantic.markanywhere.dump/FormControlState.select|{}select[0]
+        final fun <get-select>(): kotlin.collections/Map<kotlin/String, kotlin/String>? // com.xemantic.markanywhere.dump/FormControlState.select.<get-select>|<get-select>(){}[0]
+    final val selected // com.xemantic.markanywhere.dump/FormControlState.selected|{}selected[0]
+        final fun <get-selected>(): kotlin/Boolean? // com.xemantic.markanywhere.dump/FormControlState.selected.<get-selected>|<get-selected>(){}[0]
+    final val text // com.xemantic.markanywhere.dump/FormControlState.text|{}text[0]
+        final fun <get-text>(): kotlin/String? // com.xemantic.markanywhere.dump/FormControlState.text.<get-text>|<get-text>(){}[0]
+    final val value // com.xemantic.markanywhere.dump/FormControlState.value|{}value[0]
+        final fun <get-value>(): kotlin/String? // com.xemantic.markanywhere.dump/FormControlState.value.<get-value>|<get-value>(){}[0]
+}
+
+final class com.xemantic.markanywhere.dump/SemanticEventDump { // com.xemantic.markanywhere.dump/SemanticEventDump|null[0]
+    constructor <init>(kotlin/String, kotlin.time/Instant, kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent>) // com.xemantic.markanywhere.dump/SemanticEventDump.<init>|<init>(kotlin.String;kotlin.time.Instant;kotlin.collections.List<com.xemantic.markanywhere.SemanticEvent>){}[0]
+
+    final val dumpedAt // com.xemantic.markanywhere.dump/SemanticEventDump.dumpedAt|{}dumpedAt[0]
+        final fun <get-dumpedAt>(): kotlin.time/Instant // com.xemantic.markanywhere.dump/SemanticEventDump.dumpedAt.<get-dumpedAt>|<get-dumpedAt>(){}[0]
+    final val events // com.xemantic.markanywhere.dump/SemanticEventDump.events|{}events[0]
+        final fun <get-events>(): kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.dump/SemanticEventDump.events.<get-events>|<get-events>(){}[0]
+    final val url // com.xemantic.markanywhere.dump/SemanticEventDump.url|{}url[0]
+        final fun <get-url>(): kotlin/String // com.xemantic.markanywhere.dump/SemanticEventDump.url.<get-url>|<get-url>(){}[0]
+
+    final fun component1(): kotlin/String // com.xemantic.markanywhere.dump/SemanticEventDump.component1|component1(){}[0]
+    final fun component2(): kotlin.time/Instant // com.xemantic.markanywhere.dump/SemanticEventDump.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.dump/SemanticEventDump.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.time/Instant = ..., kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent> = ...): com.xemantic.markanywhere.dump/SemanticEventDump // com.xemantic.markanywhere.dump/SemanticEventDump.copy|copy(kotlin.String;kotlin.time.Instant;kotlin.collections.List<com.xemantic.markanywhere.SemanticEvent>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.dump/SemanticEventDump.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.dump/SemanticEventDump.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.dump/SemanticEventDump.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.xemantic.markanywhere.dump/SemanticEventDump> { // com.xemantic.markanywhere.dump/SemanticEventDump.$serializer|null[0]
+        final val descriptor // com.xemantic.markanywhere.dump/SemanticEventDump.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.xemantic.markanywhere.dump/SemanticEventDump.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.xemantic.markanywhere.dump/SemanticEventDump.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.xemantic.markanywhere.dump/SemanticEventDump // com.xemantic.markanywhere.dump/SemanticEventDump.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.xemantic.markanywhere.dump/SemanticEventDump) // com.xemantic.markanywhere.dump/SemanticEventDump.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.xemantic.markanywhere.dump.SemanticEventDump){}[0]
+    }
+
+    final object Companion { // com.xemantic.markanywhere.dump/SemanticEventDump.Companion|null[0]
+        final val $childSerializers // com.xemantic.markanywhere.dump/SemanticEventDump.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.xemantic.markanywhere.dump/SemanticEventDump> // com.xemantic.markanywhere.dump/SemanticEventDump.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final object com.xemantic.markanywhere.dump/AccessibilityAnnotations { // com.xemantic.markanywhere.dump/AccessibilityAnnotations|null[0]
+    final const val CAPTURE // com.xemantic.markanywhere.dump/AccessibilityAnnotations.CAPTURE|{}CAPTURE[0]
+        final fun <get-CAPTURE>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.CAPTURE.<get-CAPTURE>|<get-CAPTURE>(){}[0]
+    final const val DISPLAY // com.xemantic.markanywhere.dump/AccessibilityAnnotations.DISPLAY|{}DISPLAY[0]
+        final fun <get-DISPLAY>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.DISPLAY.<get-DISPLAY>|<get-DISPLAY>(){}[0]
+    final const val IGNORED // com.xemantic.markanywhere.dump/AccessibilityAnnotations.IGNORED|{}IGNORED[0]
+        final fun <get-IGNORED>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.IGNORED.<get-IGNORED>|<get-IGNORED>(){}[0]
+    final const val REDACTED // com.xemantic.markanywhere.dump/AccessibilityAnnotations.REDACTED|{}REDACTED[0]
+        final fun <get-REDACTED>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.REDACTED.<get-REDACTED>|<get-REDACTED>(){}[0]
+    final const val REF // com.xemantic.markanywhere.dump/AccessibilityAnnotations.REF|{}REF[0]
+        final fun <get-REF>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.REF.<get-REF>|<get-REF>(){}[0]
+    final const val ROLE // com.xemantic.markanywhere.dump/AccessibilityAnnotations.ROLE|{}ROLE[0]
+        final fun <get-ROLE>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.ROLE.<get-ROLE>|<get-ROLE>(){}[0]
+    final const val VISIBILITY // com.xemantic.markanywhere.dump/AccessibilityAnnotations.VISIBILITY|{}VISIBILITY[0]
+        final fun <get-VISIBILITY>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.VISIBILITY.<get-VISIBILITY>|<get-VISIBILITY>(){}[0]
+
+    final val ALL // com.xemantic.markanywhere.dump/AccessibilityAnnotations.ALL|{}ALL[0]
+        final fun <get-ALL>(): kotlin.collections/Set<kotlin/String> // com.xemantic.markanywhere.dump/AccessibilityAnnotations.ALL.<get-ALL>|<get-ALL>(){}[0]
+}
+
+final fun (kotlin.collections/Map<kotlin/String, kotlin/String>).com.xemantic.markanywhere.dump/withCaptureFormat(com.xemantic.markanywhere.dump/CaptureFormat): kotlin.collections/Map<kotlin/String, kotlin/String> // com.xemantic.markanywhere.dump/withCaptureFormat|withCaptureFormat@kotlin.collections.Map<kotlin.String,kotlin.String>(com.xemantic.markanywhere.dump.CaptureFormat){}[0]
+final fun (kotlin.collections/Map<kotlin/String, kotlin/String>).com.xemantic.markanywhere.dump/withoutCaptureAnnotations(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.xemantic.markanywhere.dump/withoutCaptureAnnotations|withoutCaptureAnnotations@kotlin.collections.Map<kotlin.String,kotlin.String>(){}[0]
+final fun com.xemantic.markanywhere.dump/captureFormControl(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>, com.xemantic.markanywhere.dump/FormControlState): com.xemantic.markanywhere.dump/CapturedFormControl // com.xemantic.markanywhere.dump/captureFormControl|captureFormControl(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;com.xemantic.markanywhere.dump.FormControlState){}[0]
+final fun com.xemantic.markanywhere.dump/displayToRecord(kotlin/String, com.xemantic.markanywhere.dump/UnrecordedDisplay?): kotlin/String? // com.xemantic.markanywhere.dump/displayToRecord|displayToRecord(kotlin.String;com.xemantic.markanywhere.dump.UnrecordedDisplay?){}[0]
+final fun com.xemantic.markanywhere.dump/hasLiveFormState(kotlin/String): kotlin/Boolean // com.xemantic.markanywhere.dump/hasLiveFormState|hasLiveFormState(kotlin.String){}[0]
+final fun com.xemantic.markanywhere.dump/inputType(kotlin.collections/Map<kotlin/String, kotlin/String>): kotlin/String // com.xemantic.markanywhere.dump/inputType|inputType(kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+final fun com.xemantic.markanywhere.dump/isMaskingTextSecurity(kotlin/String?): kotlin/Boolean // com.xemantic.markanywhere.dump/isMaskingTextSecurity|isMaskingTextSecurity(kotlin.String?){}[0]
+final fun com.xemantic.markanywhere.dump/isRedactableElement(kotlin/String): kotlin/Boolean // com.xemantic.markanywhere.dump/isRedactableElement|isRedactableElement(kotlin.String){}[0]
+final fun com.xemantic.markanywhere.dump/isRedactedControl(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>, com.xemantic.markanywhere.dump/FormControlState): kotlin/Boolean // com.xemantic.markanywhere.dump/isRedactedControl|isRedactedControl(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;com.xemantic.markanywhere.dump.FormControlState){}[0]
+final fun com.xemantic.markanywhere.dump/readsMaskedState(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>): kotlin/Boolean // com.xemantic.markanywhere.dump/readsMaskedState|readsMaskedState(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+final fun com.xemantic.markanywhere.dump/secretValueTexts(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>, com.xemantic.markanywhere.dump/FormControlState): kotlin.collections/List<kotlin/String> // com.xemantic.markanywhere.dump/secretValueTexts|secretValueTexts(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;com.xemantic.markanywhere.dump.FormControlState){}[0]
+final fun com.xemantic.markanywhere.dump/unrecordedDisplayOfChildren(kotlin/String, kotlin/String?, com.xemantic.markanywhere.dump/UnrecordedDisplay?): com.xemantic.markanywhere.dump/UnrecordedDisplay? // com.xemantic.markanywhere.dump/unrecordedDisplayOfChildren|unrecordedDisplayOfChildren(kotlin.String;kotlin.String?;com.xemantic.markanywhere.dump.UnrecordedDisplay?){}[0]

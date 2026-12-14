@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.powerassert.gradle.PowerAssertGradleExtension
@@ -80,15 +81,9 @@ fun Project.doApply() {
     plugins.apply("org.jetbrains.dokka")
     plugins.apply(MavenPublishPlugin::class.java)
 
-    // Public API tracking: every module keeps a checked-in `api/*.api` dump,
-    // regenerated with `./gradlew apiDump` and verified by `apiCheck`, which
-    // `build` depends on — so an accidental change to the published API surface
-    // fails the build instead of shipping.
-    plugins.apply("org.jetbrains.kotlinx.binary-compatibility-validator")
-
-    // The validator reads class files with ASM; the version it bundles predates
-    // the class-file format the current JDK emits, so pin the whole ASM family
-    // to a release that understands it.
+    // The ABI validation (see doConfigure) reads class files with ASM; the
+    // version it bundles may predate the class-file format the current JDK
+    // emits, so pin the whole ASM family to a release that understands it.
     val asmVersion = libs.findVersion("asm").get().toString()
     configurations.all {
         resolutionStrategy.eachDependency {
@@ -107,7 +102,7 @@ fun Project.doApply() {
     }
 
     extensions.findByType<KotlinMultiplatformExtension>()?.apply {
-        doConfigure(kotlinVersion, jvmTargetVersion)
+        doConfigure(kotlinVersion, jvmTargetVersion, devBuild)
     }
 
     // Skip the tvOS / watchOS simulator tests, whose Xcode simulator runtimes
@@ -158,7 +153,22 @@ fun Project.doApply() {
 fun KotlinMultiplatformExtension.doConfigure(
     kotlinVersion: KotlinVersion,
     jvmTargetVersion: JvmTarget,
+    devBuild: Boolean,
 ) {
+
+    // Public API tracking: every module keeps a checked-in `api/*.api` (JVM)
+    // and `api/*.klib.api` (non-JVM targets) dump, regenerated with
+    // `./gradlew -PdevBuild=false updateKotlinAbi` and verified by
+    // `checkKotlinAbi`, which `check` depends on — so an accidental change to
+    // the published API surface fails the build instead of shipping.
+    // Only in a full build: the klib dump lists every target it covers, so a
+    // dev build, declaring a subset of them, would fail the check, and since
+    // Kotlin 2.5 the klib part of the dump can no longer be switched off.
+    // Calling abiValidation() is what enables it (its `enabled` property is gone).
+    if (!devBuild) {
+        @OptIn(ExperimentalAbiValidation::class)
+        abiValidation()
+    }
 
     compilerOptions {
         extraWarnings.set(true)
@@ -210,7 +220,7 @@ fun KotlinMultiplatformExtension.allTargets() {
     }
 
     wasmWasi {
-        nodejs()
+        wasmtime()
         binaries.library()
     }
 
@@ -225,7 +235,6 @@ fun KotlinMultiplatformExtension.allTargets() {
     linuxX64()
     linuxArm64()
     watchosSimulatorArm64()
-    watchosArm32()
     watchosArm64()
     tvosSimulatorArm64()
     tvosArm64()

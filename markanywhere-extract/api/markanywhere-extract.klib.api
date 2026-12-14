@@ -1,0 +1,39 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-extract>
+abstract interface com.xemantic.markanywhere.extract/Extractor { // com.xemantic.markanywhere.extract/Extractor|null[0]
+    abstract val attributes // com.xemantic.markanywhere.extract/Extractor.attributes|{}attributes[0]
+        abstract fun <get-attributes>(): kotlin.collections/Map<kotlin/String, kotlin/String>? // com.xemantic.markanywhere.extract/Extractor.attributes.<get-attributes>|<get-attributes>(){}[0]
+    abstract val content // com.xemantic.markanywhere.extract/Extractor.content|{}content[0]
+        abstract fun <get-content>(): kotlin/String? // com.xemantic.markanywhere.extract/Extractor.content.<get-content>|<get-content>(){}[0]
+    abstract val extractedEvents // com.xemantic.markanywhere.extract/Extractor.extractedEvents|{}extractedEvents[0]
+        abstract fun <get-extractedEvents>(): kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.extract/Extractor.extractedEvents.<get-extractedEvents>|<get-extractedEvents>(){}[0]
+    abstract val isExtracting // com.xemantic.markanywhere.extract/Extractor.isExtracting|{}isExtracting[0]
+        abstract fun <get-isExtracting>(): kotlin/Boolean // com.xemantic.markanywhere.extract/Extractor.isExtracting.<get-isExtracting>|<get-isExtracting>(){}[0]
+    open val succeeded // com.xemantic.markanywhere.extract/Extractor.succeeded|{}succeeded[0]
+        open fun <get-succeeded>(): kotlin/Boolean // com.xemantic.markanywhere.extract/Extractor.succeeded.<get-succeeded>|<get-succeeded>(){}[0]
+
+    abstract fun process(com.xemantic.markanywhere/SemanticEvent) // com.xemantic.markanywhere.extract/Extractor.process|process(com.xemantic.markanywhere.SemanticEvent){}[0]
+}
+
+final class com.xemantic.markanywhere.extract/MarkupContentExtractor : com.xemantic.markanywhere.extract/Extractor { // com.xemantic.markanywhere.extract/MarkupContentExtractor|null[0]
+    constructor <init>(kotlin/String) // com.xemantic.markanywhere.extract/MarkupContentExtractor.<init>|<init>(kotlin.String){}[0]
+
+    final val attributes // com.xemantic.markanywhere.extract/MarkupContentExtractor.attributes|{}attributes[0]
+        final fun <get-attributes>(): kotlin.collections/Map<kotlin/String, kotlin/String>? // com.xemantic.markanywhere.extract/MarkupContentExtractor.attributes.<get-attributes>|<get-attributes>(){}[0]
+    final val content // com.xemantic.markanywhere.extract/MarkupContentExtractor.content|{}content[0]
+        final fun <get-content>(): kotlin/String? // com.xemantic.markanywhere.extract/MarkupContentExtractor.content.<get-content>|<get-content>(){}[0]
+    final val extractedEvents // com.xemantic.markanywhere.extract/MarkupContentExtractor.extractedEvents|{}extractedEvents[0]
+        final fun <get-extractedEvents>(): kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.extract/MarkupContentExtractor.extractedEvents.<get-extractedEvents>|<get-extractedEvents>(){}[0]
+    final val isExtracting // com.xemantic.markanywhere.extract/MarkupContentExtractor.isExtracting|{}isExtracting[0]
+        final fun <get-isExtracting>(): kotlin/Boolean // com.xemantic.markanywhere.extract/MarkupContentExtractor.isExtracting.<get-isExtracting>|<get-isExtracting>(){}[0]
+
+    final fun process(com.xemantic.markanywhere/SemanticEvent) // com.xemantic.markanywhere.extract/MarkupContentExtractor.process|process(com.xemantic.markanywhere.SemanticEvent){}[0]
+}
+
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.extract/extract(com.xemantic.markanywhere.extract/Extractor): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.extract/extract|extract@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(com.xemantic.markanywhere.extract.Extractor){}[0]
