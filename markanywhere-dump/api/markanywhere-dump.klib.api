@@ -106,6 +106,8 @@ final object com.xemantic.markanywhere.dump/AccessibilityAnnotations { // com.xe
         final fun <get-REF>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.REF.<get-REF>|<get-REF>(){}[0]
     final const val ROLE // com.xemantic.markanywhere.dump/AccessibilityAnnotations.ROLE|{}ROLE[0]
         final fun <get-ROLE>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.ROLE.<get-ROLE>|<get-ROLE>(){}[0]
+    final const val SCROLLABLE // com.xemantic.markanywhere.dump/AccessibilityAnnotations.SCROLLABLE|{}SCROLLABLE[0]
+        final fun <get-SCROLLABLE>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.SCROLLABLE.<get-SCROLLABLE>|<get-SCROLLABLE>(){}[0]
     final const val VISIBILITY // com.xemantic.markanywhere.dump/AccessibilityAnnotations.VISIBILITY|{}VISIBILITY[0]
         final fun <get-VISIBILITY>(): kotlin/String // com.xemantic.markanywhere.dump/AccessibilityAnnotations.VISIBILITY.<get-VISIBILITY>|<get-VISIBILITY>(){}[0]
 
@@ -122,6 +124,7 @@ final fun com.xemantic.markanywhere.dump/inputType(kotlin.collections/Map<kotlin
 final fun com.xemantic.markanywhere.dump/isMaskingTextSecurity(kotlin/String?): kotlin/Boolean // com.xemantic.markanywhere.dump/isMaskingTextSecurity|isMaskingTextSecurity(kotlin.String?){}[0]
 final fun com.xemantic.markanywhere.dump/isRedactableElement(kotlin/String): kotlin/Boolean // com.xemantic.markanywhere.dump/isRedactableElement|isRedactableElement(kotlin.String){}[0]
 final fun com.xemantic.markanywhere.dump/isRedactedControl(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>, com.xemantic.markanywhere.dump/FormControlState): kotlin/Boolean // com.xemantic.markanywhere.dump/isRedactedControl|isRedactedControl(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;com.xemantic.markanywhere.dump.FormControlState){}[0]
+final fun com.xemantic.markanywhere.dump/isUserScrollable(kotlin/String, kotlin/String?, kotlin/String?, kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Int): kotlin/Boolean // com.xemantic.markanywhere.dump/isUserScrollable|isUserScrollable(kotlin.String;kotlin.String?;kotlin.String?;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
 final fun com.xemantic.markanywhere.dump/readsMaskedState(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>): kotlin/Boolean // com.xemantic.markanywhere.dump/readsMaskedState|readsMaskedState(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
 final fun com.xemantic.markanywhere.dump/secretValueTexts(kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>, com.xemantic.markanywhere.dump/FormControlState): kotlin.collections/List<kotlin/String> // com.xemantic.markanywhere.dump/secretValueTexts|secretValueTexts(kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;com.xemantic.markanywhere.dump.FormControlState){}[0]
 final fun com.xemantic.markanywhere.dump/unrecordedDisplayOfChildren(kotlin/String, kotlin/String?, com.xemantic.markanywhere.dump/UnrecordedDisplay?): com.xemantic.markanywhere.dump/UnrecordedDisplay? // com.xemantic.markanywhere.dump/unrecordedDisplayOfChildren|unrecordedDisplayOfChildren(kotlin.String;kotlin.String?;com.xemantic.markanywhere.dump.UnrecordedDisplay?){}[0]
