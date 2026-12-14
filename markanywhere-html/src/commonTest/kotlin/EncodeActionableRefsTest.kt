@@ -872,6 +872,39 @@ class EncodeActionableRefsTest {
     }
 
     @Test
+    fun `should put a table row's ref before a form control that cannot hold a span`() = runTest {
+        // given - issue #200: a span inside a `textarea` would be part of its
+        // value, and a `select` holds only its options
+        val input = semanticEvents {
+            "table" {
+                "tr"(AccessibilityAnnotations.REF to "4") {
+                    tag("textarea") { +"note" }
+                }
+                "tr"(AccessibilityAnnotations.REF to "5") {
+                    tag("select") { tag("option") { +"A" } }
+                }
+            }
+        }
+
+        // when
+        val output = input.encodeActionableRefs()
+
+        // then
+        output sameAs semanticEvents {
+            "table" {
+                "tr" {
+                    tag("span", "ref" to "4") { }
+                    tag("textarea") { +"note" }
+                }
+                "tr" {
+                    tag("span", "ref" to "5") { }
+                    tag("select") { tag("option") { +"A" } }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `should keep the ref of an empty row outside a table after its parent`() = runTest {
         // given - no table to hand it on in: an unrelated later table must
         // not take it

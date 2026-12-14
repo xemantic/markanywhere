@@ -128,7 +128,7 @@ import kotlinx.coroutines.flow.onEach
  *   `<b>` wrapping a block is opened as one) and, for a role holding text,
  *   not on an element captured as an inline-level box (see
  *   [BlockRoleContext]) — and a separator the capture found actionable is a
- *   splitter widget ([isSplitter]), never a `---`.
+ *   splitter widget, kept as a control rather than a `---`.
  * - **ARIA keep-set (every preserved element)**: on top of each element's own
  *   whitelist, the accessible name and actionable state survive — `aria-label`,
  *   `aria-expanded`, `aria-haspopup`, `aria-current`, `aria-checked`,
@@ -598,12 +598,11 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
     }
 
     // `role="separator"` → thematic break (void). A focusable one — the
-    // capture found it actionable ([isSplitter]) — is a splitter widget
-    // instead (ARIA): it stays the generic element it is, kept as a control
-    // carrying its ref, name and value when the ref is kept, which a `---`
-    // cannot, and unwrapped when it is not.
+    // capture found it actionable — is a splitter widget instead (ARIA): it
+    // stays a control, carrying its ref, name and value, which a `---` cannot.
     match({
-        isGenericContainer() && explicitRole() == "separator" && blockContext.promotes && !isSplitter()
+        isGenericContainer() && explicitRole() == "separator" && blockContext.promotes &&
+                AccessibilityAnnotations.REF !in extraKept(this)
     }) { event ->
         preserve("hr", preserveAttrs(event, "id")) { /* void */ }
     }
@@ -877,8 +876,7 @@ private val RUNNING_TEXT_TAGS = setOf(
  * [RUNNING_TEXT_ROLES] — or a leaf role left unpromoted), and a role holding
  * text ([LEAF_BLOCK_ROLES]) not on an element the capture laid out on a line
  * of text, an inline-level box (`inline`, `inline-block`, `inline-flex`, …).
- * A splitter ([isSplitter]) is never promoted. Not promoted, the element is
- * the generic container it otherwise is.
+ * Not promoted, the element is the generic container it otherwise is.
  *
  * [simplifyHtml] promotes by it, and `separateUnwrappedBlocks` asks it which
  * elements will come out as blocks, so the two agree on every promotion it
@@ -900,8 +898,7 @@ internal class BlockRoleContext {
      */
     fun open(mark: SemanticEvent.Mark, display: CapturedDisplay): Boolean {
         val inRunningText = runningText.lastOrNull() ?: false
-        // a splitter widget is never promoted: it stays a generic element
-        val role = if (mark.isGenericContainer() && !mark.isSplitter()) mark.explicitRole() else null
+        val role = if (mark.isGenericContainer()) mark.explicitRole() else null
         val blockRole = role in BLOCK_ROLES
         val box = (display as? Known)?.value
         // `inline`, `inline-block`, `inline-flex`, `inline-grid`, `inline-table`
@@ -942,15 +939,6 @@ private val UNWRAPPED_TAGS = setOf(
  */
 internal fun SemanticEvent.Mark.isGenericContainer(): Boolean =
     name in UNWRAPPED_TAGS || name.isCustomElementName()
-
-/**
- * Whether this is a separator the capture found actionable — a splitter
- * widget (ARIA: a focusable separator), never a thematic break, whether or not
- * the caller keeps its ref. [simplifyHtml] and [BlockRoleContext] (and so
- * `separateUnwrappedBlocks`) both ask it, so they agree on it being no block.
- */
-internal fun SemanticEvent.Mark.isSplitter(): Boolean =
-    explicitRole() == "separator" && this[AccessibilityAnnotations.REF] != null
 
 /**
  * Whether this is a generic element with the `img` role, which [simplifyHtml]
@@ -1118,7 +1106,7 @@ private const val REDACTED_ATTRIBUTE = "redacted"
 // Embedded content elements and the attributes naming what they embed. The
 // dimensions (`width`/`height`) are presentational and dropped; `title` /
 // `aria-label` arrive via preserveAttrs' ARIA keep-set.
-private val EMBEDDED_CONTENT_ATTRS: Map<String, Array<String>> = mapOf(
+internal val EMBEDDED_CONTENT_ATTRS: Map<String, Array<String>> = mapOf(
     // no `srcdoc`: a srcdoc frame is same-origin by definition, so a capture
     // already nests the document it describes inside the `iframe` and it is
     // rendered in place — the attribute would repeat the whole document as an

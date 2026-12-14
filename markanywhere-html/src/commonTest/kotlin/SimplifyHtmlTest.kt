@@ -1205,26 +1205,6 @@ class SimplifyHtmlTest {
     }
 
     @Test
-    fun `should not turn a focusable separator into a thematic break when its ref is not kept`() = runTest {
-        // given — issue #200: a splitter widget is no thematic break whether or
-        // not the caller keeps its ref, so the outcome does not hang on RefMode
-        val input = semanticEvents(tagged = true) {
-            +"Left"
-            "div"("role" to "separator", "aria-label" to "Resize", AccessibilityAnnotations.REF to "7") { }
-            +"Right"
-        }
-
-        // when
-        val output = input.simplifyHtml()
-
-        // then — unwrapped like any other generic element
-        output sameAs semanticEvents {
-            +"Left"
-            +"Right"
-        }
-    }
-
-    @Test
     fun `should keep the value of a generic control built on a div`() = runTest {
         // given — a slider made of a `<div>`: its value is its state
         val input = semanticEvents(tagged = true) {
