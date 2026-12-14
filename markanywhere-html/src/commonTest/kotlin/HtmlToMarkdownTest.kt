@@ -871,6 +871,39 @@ class HtmlToMarkdownTest {
     }
 
     @Test
+    fun `should round-trip a button in a blockquote and a list in a paragraph`() = runTest {
+        // given - issue #201: the button grew a `</button>` on every pass,
+        // the list gained a blank line on the first one
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "blockquote" {
+                    "button" { +"Go" }
+                }
+                "p" {
+                    +"Intro"
+                    "ul" {
+                        "li" { +"a" }
+                    }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown(refMode = RefMode.STRIP).renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            > <button>Go</button>
+            
+            Intro
+            
+            - a
+        """.trimIndent()
+        reRendered sameAs markdown
+    }
+
+    @Test
     fun `should round-trip block roles inside running text`() = runTest {
         // given — issue #165: promoted to blocks, these broke the paragraph
         // into lines the next parse reads differently (`Hello\n## World`)

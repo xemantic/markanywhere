@@ -278,8 +278,11 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     // only a tag the parser cannot keep inline stays a block — phrasing content
     // ([HEADING_INLINE_TAGS], the disclosure `<button>` of an accordion heading)
     // joins the line instead of leaving the heading empty above it.
+    // In a blockquote the parser detects no HTML block, so no raw tag there is
+    // block-level: a closing tag alone on its line would be read as literal
+    // text after the opening one closed at its own line end (issue #201).
     fun rendersAsBlockTag(name: String): Boolean {
-        if (inLabel()) return false
+        if (inLabel() || blockStack.any { it == Blockquote }) return false
         val block = name in BLOCK_TAGGED_ELEMENTS ||
             ((name in HTML_VOID_ELEMENTS || name == "a") && atLineStart)
         return block && !(name in HEADING_INLINE_TAGS && onHeadingLine())
@@ -371,6 +374,18 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         // `  \n` into the next block (e.g. between a heading marker and its
         // text when a `<br>` precedes the heading).
         pendingHardBreak = false
+        // A block starting inside a paragraph after its text (`Intro` then a
+        // list, inside one `<p>`) needs a blank line: the parser reads the
+        // block as interrupting the paragraph — or, for a table, which never
+        // interrupts one, as more paragraph text — and the next render would
+        // write the blank line anyway (issue #201). Not in a list item, whose
+        // blocks the renderer keeps tight (a nested list, a heading after the
+        // item's text) and the parser reads the same way.
+        if (!atLineStart && !inLabel() && blockStack.lastOrNull() is Paragraph &&
+            blockStack.none { it is ListItem }
+        ) {
+            pendingBlockSeparator = true
+        }
         ensureLineStart()
         if (pendingBlockSeparator || lastBlock == BLOCK_TAG) {
             out(buildPrefix(consumeMarker = false).trimEnd())
@@ -1185,6 +1200,35 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         )
     }
 
+    // Opens a table cell in the innermost row: its leading pipe (the row's
+    // first) and space are written, its content captured until the close.
+    fun openTableCell(isHeader: Boolean, colspan: Int = 1, implicit: Boolean = false) {
+        val row = blockStack.lastOrNull { it is TableRow } as? TableRow
+        if (row != null) {
+            if (row.buffer.isEmpty()) out("|")
+            row.cellCount += colspan
+            if (isHeader) row.hadHeaderCell = true
+        }
+        out(" ")
+        openLabelBuffer(before = ' ')
+        blockStack.addLast(BlockFrame.TableCell(isHeader = isHeader, colspan = colspan, implicit = implicit))
+    }
+
+    // Writes a closed cell's captured content and its trailing pipe.
+    fun closeTableCell(cell: BlockFrame.TableCell) {
+        // GFM tables process cell-level `\|` escapes before
+        // inline parsing, so every literal `|` in the cell
+        // content must be escaped — even inside code spans or
+        // emphasis ("including inside other inline spans", GFM
+        // table example 200). Structural pipes are emitted
+        // outside this buffer, so escaping it wholesale is safe.
+        val content = labelBuffers.removeLast().toString()
+        out(content.replace("|", "\\|"))
+        out(" |")
+        // Empty padding cells for a colspan > 1.
+        repeat(cell.colspan - 1) { out("  |") }
+    }
+
     // Emit a captured table row. An empty row (a layout spacer) is dropped.
     // The first emitted row resolves the table's column count and the header:
     // a row with `th` cells is the header itself; a headerless row gets an
@@ -1199,6 +1243,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         if (table != null && !table.headerEmitted) {
             ensureBlankLine()
             table.headerEmitted = true
+            table.columnCount = row.cellCount
             if (row.hadHeaderCell) {
                 out(buildPrefix(consumeMarker = true)); out(rowText); out("\n")
             } else {
@@ -1212,7 +1257,11 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
             }
         } else {
             ensureLineStart()
-            out(buildPrefix(consumeMarker = true)); out(rowText); out("\n")
+            out(buildPrefix(consumeMarker = true)); out(rowText)
+            // The parser pads a short row to the header's column count, so
+            // the next render would write the empty cells anyway.
+            repeat((table?.columnCount ?: 0) - row.cellCount) { out("  |") }
+            out("\n")
         }
         atLineStart = true
     }
@@ -1274,6 +1323,26 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                 (event is Mark && event.name != "p" && event.name != "caption"))
         ) {
             openItem.firstChild = false
+        }
+
+        // Content directly in a table row, outside any cell (`<tr>Inbox<td>…`),
+        // has nowhere else to go in a GFM row: it becomes a cell of its own,
+        // closed by the next cell or the row's end (issue #201). Whitespace
+        // between cells is no content.
+        if (htmlTableDepth == 0) {
+            val top = blockStack.lastOrNull()
+            if (top is TableRow &&
+                ((event is Text && event.text.isNotBlank()) ||
+                    (event is Mark && event.name != "td" && event.name != "th"))
+            ) {
+                openTableCell(isHeader = false, implicit = true)
+            } else if (top is TableCell && top.implicit &&
+                ((event is Mark && (event.name == "td" || event.name == "th")) ||
+                    (event is Unmark && event.name == "tr"))
+            ) {
+                blockStack.removeLast()
+                closeTableCell(top)
+            }
         }
 
         // A `<table>` nested inside a table cell can't be expressed in
@@ -1628,18 +1697,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                     // columns (rendered as the content plus N-1 empty cells).
                     val colspan = event.attributes["colspan"]
                         ?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-                    val row = blockStack.lastOrNull { it is TableRow }
-                        as? TableRow
-                    if (row != null) {
-                        if (row.buffer.isEmpty()) out("|")
-                        row.cellCount += colspan
-                        if (event.name == "th") row.hadHeaderCell = true
-                    }
-                    out(" ")
-                    openLabelBuffer(before = ' ')
-                    blockStack.addLast(
-                        BlockFrame.TableCell(isHeader = event.name == "th", colspan = colspan)
-                    )
+                    openTableCell(isHeader = event.name == "th", colspan = colspan)
                 }
 
                 else -> handleRawOpen(event, wrapsBlock)
@@ -1744,19 +1802,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                         emitTableRow(frame as TableRow, table)
                     }
 
-                    "th", "td" -> {
-                        // GFM tables process cell-level `\|` escapes before
-                        // inline parsing, so every literal `|` in the cell
-                        // content must be escaped — even inside code spans or
-                        // emphasis ("including inside other inline spans", GFM
-                        // table example 200). Structural pipes are emitted
-                        // outside this buffer, so escaping it wholesale is safe.
-                        val content = labelBuffers.removeLast().toString()
-                        out(content.replace("|", "\\|"))
-                        out(" |")
-                        // Empty padding cells for a colspan > 1.
-                        repeat((frame as TableCell).colspan - 1) { out("  |") }
-                    }
+                    "th", "td" -> closeTableCell(frame as TableCell)
 
                     else -> {
                         if (frame is SelfClosed) {
@@ -2092,7 +2138,9 @@ private sealed interface BlockFrame {
         var cellCount: Int = 0,
         var hadHeaderCell: Boolean = false
     ) : BlockFrame
-    class TableCell(val isHeader: Boolean, val colspan: Int = 1) : BlockFrame
+    // An implicit cell holds content found directly in a row, outside any
+    // cell (see processEvent).
+    class TableCell(val isHeader: Boolean, val colspan: Int = 1, val implicit: Boolean = false) : BlockFrame
 }
 
 // Mark names that introduce a block-level structure in Markdown output.

@@ -2159,9 +2159,10 @@ class MarkdownRenderingTest {
     }
 
     @Test
-    fun `should render ragged row with fewer cells than header`() = runTest {
+    fun `should pad a ragged row with fewer cells than header`() = runTest {
         // given — a body row with fewer cells than the header. GFM tolerates
-        // this (the missing trailing cells render empty); the table stays valid.
+        // this, but its parser pads the row with empty cells, so the renderer
+        // writes them itself — else the next render would (issue #201).
         val flow = semanticEvents {
             "table" {
                 "thead" {
@@ -2186,7 +2187,7 @@ class MarkdownRenderingTest {
         markdown sameAs """
             | A | B | C |
             | --- | --- | --- |
-            | 1 |
+            | 1 |  |  |
         """.trimIndent()
     }
 
