@@ -153,6 +153,9 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     // Counts the chars written, to tell whether a tag ended its line alone
     // (see TaggedInline.type7).
     var written = 0
+    // The value of [written] right after a hard break written as an inline
+    // `<br>` inside an emphasis span (see emitSoftBreak), -1 before any.
+    var inlineBreakEnd = -1
 
     // Whether this raw tag's close goes on a line of its own: a block-level
     // tag's always; a block tag name's (an HTML block start, `blockName`) once
@@ -287,11 +290,15 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
 
     // Whether [event] starts a block where it arrives — a Markdown block, or a
     // raw tag rendered block-level — rather than staying inline (in a link
-    // label, a table cell, or a heading's line for HEADING_INLINE_TAGS).
+    // label or a table cell, whose content is captured into a label buffer,
+    // or on a heading's line for HEADING_INLINE_TAGS). An untagged
+    // Markdown-native mark is a block by its name alone: a link, an image or
+    // a hard break is inline even at a line start.
     fun startsBlockHere(event: SemanticEvent.Mark): Boolean {
-        if (inLabel() || blockStack.any { it is BlockFrame.TableCell }) return false
-        return if (!event.isTagged && event.name in BLOCK_LEVEL_MARK_NAMES) true
-        else rendersAsBlockTag(event.name)
+        if (inLabel()) return false
+        return if (!event.isTagged && event.name in MARKDOWN_NATIVE_MARK_NAMES) {
+            event.name in BLOCK_LEVEL_MARK_NAMES
+        } else rendersAsBlockTag(event.name)
     }
 
     // Starts capturing a label. The capture is written after something that
@@ -772,22 +779,24 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     // classes on the raw first char — an escaped one starts with `\` or `&`,
     // punctuation too. An em directly inside a held strong is looked through to
     // what follows it (`x***y***`), the one nesting a `***` run re-parses as,
-    // and so is a span of the held kind, which nests transparently (`x**y**`);
+    // and so is a span of a held kind, which nests transparently (`x**y**`);
     // any other inline mark counts as punctuation (a link, code, image, raw tag
     // or a strong inside an em is written starting with `[`, `` ` ``, `!`, `<`
-    // or `*`). A line break or a block keeps the delimiter: a raw tag spanning
-    // one would leave its closer as visible text (see heldRawInline).
+    // or `*`; a hard break inside a span is written as an inline `<br>`, see
+    // inLineBoundSpan). A block keeps the delimiter: a raw tag spanning one
+    // would leave its closer as visible text (see heldRawInline).
     fun openPendingInline(next: SemanticEvent?) {
         if (pendingInlineOpens.isEmpty()) return
         if (next is Mark && !next.isTagged) {
-            // An em in a held strong joins its run; a span of the held kind
+            // An em in a held strong joins its run; a span of a held kind
             // nests transparently (openInline), writing nothing.
             if (next.name == "em" && pendingInlineOpens.size == 1 && pendingInlineOpens[0].name == "strong") return
-            if (emphasisDelimiter(next.name) == pendingInlineOpens.last().frame.delimiter) return
+            val delimiter = emphasisDelimiter(next.name)
+            if (pendingInlineOpens.any { it.frame.delimiter == delimiter }) return
         }
         val opensOnPunctuation = when (next) {
             is Text -> next.text.firstOrNull()?.isFlankPunctuation() == true
-            is Mark -> next.name != "br" && !startsBlockHere(next)
+            is Mark -> !startsBlockHere(next)
             else -> false
         }
         pendingInlineOpens.forEachIndexed { i, pending ->
@@ -803,16 +812,17 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         if (opensOnPunctuation) refreshActiveDelimiters()
     }
 
-    // Whether the current content sits in an inline phrasing raw tag (`<em>`,
-    // `<b>`, … — TaggedInline.phrasing, which includes the emphasis the
-    // renderer itself wrote as a raw tag), looking past other inline spans.
-    // The parser closes inline HTML at a line end, so nothing inside one may
-    // end the line: its closing tag would be visible text.
-    fun inPhrasingRawTag(): Boolean {
+    // Whether the current content sits in an emphasis span — a delimiter span
+    // or an inline phrasing raw tag (`<em>`, `<b>`, … — TaggedInline.phrasing,
+    // which includes the emphasis the renderer itself wrote as a raw tag). The
+    // parser closes every inline span at a line end, so nothing inside one may
+    // end the line: a raw tag's closing tag would be visible text, and a
+    // toggling closer (`^`, `~~`, `==`) would open a span of its own (#214).
+    fun inLineBoundSpan(): Boolean {
         for (i in blockStack.indices.reversed()) {
             when (val frame = blockStack[i]) {
                 is TaggedInline -> if (frame.phrasing && !frame.block) return true
-                is Inline -> continue
+                is Inline -> if (frame.delimiter.isNotEmpty()) return true
                 else -> return false
             }
         }
@@ -862,12 +872,13 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
             pendingSpaces = 1
             return
         }
-        // Inside an inline phrasing raw tag a line break is a space: the parser
-        // closes inline HTML at the line end, leaving the closing tag written
-        // on the next line as visible text (see inPhrasingRawTag). Not in one
+        // Inside an emphasis span a line break is a space: the parser closes
+        // the span at the line end (see inLineBoundSpan). Not in a raw tag
         // that opens a type-7 HTML block, whose line breaks are its raw text.
-        if (inPhrasingRawTag() && !inType7HtmlBlock() && textContext() != TEXT_VERBATIM) {
-            pendingSpaces = 1
+        // Right after an inline `<br>` it is the source newline the break
+        // already represents, and is dropped.
+        if (inLineBoundSpan() && !inType7HtmlBlock() && textContext() != TEXT_VERBATIM) {
+            if (inLabel() || written != inlineBreakEnd) pendingSpaces = 1
             return
         }
         // A line break on a line with nothing written on it — the text event
@@ -1164,9 +1175,9 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         // inline phrasing tag, whose closer the parser would otherwise find on
         // the next line, after it closed the tag at the line end
         // (`<em>a<br>b</em>`).
-        if (blockLevelTag || (isVoid && !inLabel() && !headingLine && !inPhrasingRawTag())) {
+        if (blockLevelTag || (isVoid && !inLabel() && !headingLine && !inLineBoundSpan())) {
             ensureLineStart()
-        }
+        } else if (event.name.lowercase() == "br") inlineBreakEnd = written
         if (!inLabel()) lastBlock = if (blockLevelTag) BLOCK_TAG else BLOCK_MARKDOWN
         blockStack.addLast(
             if (isVoid) BlockFrame.SelfClosed
@@ -1594,11 +1605,13 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                 }
 
                 "br" -> {
-                    // Inside emphasis written as a raw tag a Markdown hard break
-                    // would end the line, and the parser closes inline HTML at a
-                    // line end — the closing tag would be visible text.
-                    if (inPhrasingRawTag()) writeRaw("<br>")
-                    else pendingHardBreak = true
+                    // Inside an emphasis span a Markdown hard break would end
+                    // the line, and the parser closes the span there (see
+                    // inLineBoundSpan).
+                    if (inLineBoundSpan()) {
+                        writeRaw("<br>")
+                        inlineBreakEnd = written
+                    } else pendingHardBreak = true
                     blockStack.addLast(SelfClosed)
                 }
 
@@ -2076,7 +2089,7 @@ private sealed interface BlockFrame {
         // (see openInline / openPendingInline), null for a tag from the stream.
         val synthesized: String? = null,
         // A phrasing tag (HELD_RAW_INLINE_TAGS) or a synthesized one: a void
-        // tag inside it stays on its line (see inPhrasingRawTag).
+        // tag inside it stays on its line (see inLineBoundSpan).
         val phrasing: Boolean = synthesized != null
     ) : BlockFrame {
         var type7Raw: Boolean? = null

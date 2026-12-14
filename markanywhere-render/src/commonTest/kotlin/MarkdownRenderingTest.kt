@@ -624,6 +624,78 @@ class MarkdownRenderingTest {
     }
 
     @Test
+    fun `should write a hard break inside a superscript as an inline tag`() = runTest {
+        // given — the parser closes a span at a line end, so a Markdown hard
+        // break would leave the `^` closer to open a new superscript (#214)
+        val flow = semanticEvents {
+            "p" { +"x "; "sup" { +"a"; "br" {}; +"b" }; +" y" }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "x ^a<br>b^ y"
+    }
+
+    @Test
+    fun `should keep a tagged br inside a delimiter span on its line`() = runTest {
+        // given — what the parser reads back from `^a<br>b^`
+        val flow = semanticEvents {
+            "p" { "sup" { +"a"; tag("br") {}; +"b" } }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "^a<br>b^"
+    }
+
+    @Test
+    fun `should write a soft break inside a delimiter span as a space`() = runTest {
+        // given
+        val flow = semanticEvents {
+            "p" { "del" { +"a\nb" } }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "~~a b~~"
+    }
+
+    @Test
+    fun `should not close emphasis written as a raw tag before an untagged link at a line start`() = runTest {
+        // given — in a type-7 HTML block the soft break is raw text, so the link
+        // lands at a line start; an untagged `a` is a Markdown link, never a block
+        val flow = semanticEvents {
+            tag("x-card") { +"\nx"; "em" { +":a\n"; "a"("href" to "u") { +"y" }; +"c" } }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "<x-card>\nx<em>:a\n[y](u)c</em></x-card>"
+    }
+
+    @Test
+    fun `should look through every held opener for a span of the same kind`() = runTest {
+        // given — the inner strong nests transparently in the held outer one
+        val flow = semanticEvents {
+            "p" { +"x"; "strong" { "em" { "strong" { +"y" } } } }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "x***y***"
+    }
+
+    @Test
     fun `should separate the blocks inside an inline tag from the tag`() = runTest {
         // given — emphasis wrapping blocks stays a raw tag; without a blank line
         // after `<b>` the list would re-parse as the HTML block's raw text

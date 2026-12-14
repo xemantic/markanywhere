@@ -1019,19 +1019,17 @@ class EmphasisDelimiterRoundTripTest {
         assertMarkdownFixpoint(markdown)
     }
 
-    // The emphasis is lost on re-parse, as on base: the parser closes inline
-    // state at the line end (see CLAUDE.md "Inline state cannot span line
-    // breaks"), but the source stays stable and no closing tag shows up.
+    // The hard break is written as an inline `<br>`, which starts with `<`:
+    // punctuation, so the em opens as a raw tag (issue #214).
     @Test
-    fun `DIVERGENCE - should keep the delimiter of em opening on a hard break after a word char`() = runTest {
+    fun `should open em as a raw tag on a hard break after a word char`() = runTest {
         // given
         val events = semanticEvents { "p" { +"a"; "em" { "br" {}; +"b" } } }
         // when
-        val once = events.renderMarkdown()
-        val twice = flowOf(once).parse().renderMarkdown()
+        val markdown = events.renderMarkdown()
         // then
-        assert("<em>" !in once)
-        twice sameAs once
+        markdown sameAs "a<em><br>b</em>"
+        assertMarkdownFixpoint(markdown)
     }
 
     @Test
@@ -1235,6 +1233,17 @@ class EmphasisDelimiterRoundTripTest {
         val markdown = events.renderMarkdown()
         // then
         markdown sameAs "<b>a<img src=\"i.png\">b</b>"
+        assertMarkdownFixpoint(markdown)
+    }
+
+    // The superscript must not end its line at the `<br>`: its `^` closer
+    // would then open a new superscript on the next line (issue #214).
+    @Test
+    fun `should round-trip a sup element holding a br`() = runTest {
+        // when
+        val markdown = htmlToMarkdown { "p" { +"x "; "sup" { +"a"; "br" {}; +"b" }; +" y" } }
+        // then
+        markdown sameAs "x ^a<br>b^ y"
         assertMarkdownFixpoint(markdown)
     }
 
