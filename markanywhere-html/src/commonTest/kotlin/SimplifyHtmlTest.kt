@@ -3862,9 +3862,82 @@ class SimplifyHtmlTest {
         // then
         output sameAs semanticEvents {
             tag("video", "src" to "clip.mp4") { }
-            tag("object", "type" to "image/svg+xml") { }
             tag("iframe", "title" to "Ad") { }
             tag("embed", "src" to "a.swf") { }
+        }
+    }
+
+    @Test
+    fun `should drop every placeholder url of embedded content as of an image`() = runTest {
+        // given - a `blob:` lives only in the captured page, a script or
+        // `about:` URL loads nothing: the same placeholders resolveLazyImages
+        // drops from an `<img>` (#198)
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "video"("src" to "blob:https://example.com/0f9a6c1e", "poster" to "p.jpg") { }
+                "iframe"("src" to "javascript:false", "title" to "Login") { }
+                "audio"("src" to "\tBLOB:https://example.com/1", "title" to "Podcast") { }
+                "embed"("src" to "chrome-extension://abc/viewer.pdf", "title" to "PDF") { }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("video", "poster" to "p.jpg") { }
+            tag("iframe", "title" to "Login") { }
+            tag("audio", "title" to "Podcast") { }
+            tag("embed", "title" to "PDF") { }
+        }
+    }
+
+    @Test
+    fun `should drop embedded content left with nothing to name or follow`() = runTest {
+        // given - once its placeholder source is gone, a nameless element
+        // embedding no document says nothing (#198)
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "object"("data" to "data:image/svg+xml,%3Csvg%3E", "type" to "image/svg+xml") { }
+                "video"("src" to "blob:https://example.com/0f9a6c1e", "controls" to "") { }
+                "iframe"("src" to "data:text/html,%3Cp%3Ehi") { }
+                "p" { +"after" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "p" { +"after" }
+        }
+    }
+
+    @Test
+    fun `should keep a frame whose placeholder source left a document nested`() = runTest {
+        // given - an `about:blank` or `javascript:` frame is same-origin, and a
+        // script writes its document, which the capture nests inside it
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "iframe"("src" to "about:blank") {
+                    "html" {
+                        "head" { }
+                        "body" { "p" { +"written by script" } }
+                    }
+                }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("iframe") {
+                "p" { +"written by script" }
+            }
         }
     }
 

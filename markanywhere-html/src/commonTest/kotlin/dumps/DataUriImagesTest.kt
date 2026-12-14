@@ -22,10 +22,12 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
 /**
- * A sweep over the real dumps for issues #88 and #142: no `data:` payload may
- * reach the Markdown — not as an image destination, not on a raw `<img>`, not
- * in a `poster` or an `<object data>` — the inline base64 icons of Bing and
- * DuckDuckGo (kilobytes each) render as their alt text only.
+ * A sweep over the real dumps for issues #88 and #142: no `data:` image or
+ * embedded payload may reach the Markdown — not as an image destination, not
+ * on a raw `<img>`, not in a `poster` or an `<object data>` — the inline base64
+ * icons of Bing and DuckDuckGo (kilobytes each) render as their alt text only.
+ * A link's `data:` destination would be kept (a download to follow, not an
+ * inlined image); none of the dumps carries one, so the sweep covers all text.
  */
 class DataUriImagesTest {
 

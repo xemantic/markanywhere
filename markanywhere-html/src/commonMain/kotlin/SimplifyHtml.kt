@@ -59,8 +59,9 @@ import kotlinx.coroutines.flow.onEach
  *   [DROPPED_TAGS]).
  * - **Keep the source, drop the fallbacks**: `iframe`, `video`, `audio`,
  *   `object`, `embed` survive as elements carrying what they embed (see
- *   [EMBEDDED_CONTENT_ATTRS], less a `data:` URI payload under
- *   [SvgMode.RESOLVE]); their children are fallback content for a
+ *   [EMBEDDED_CONTENT_ATTRS], less a placeholder URL — a `data:` payload, a
+ *   `blob:` or script URL — under [SvgMode.RESOLVE], and dropped whole when
+ *   that leaves one with nothing to name or follow); their children are fallback content for a
  *   renderer we have no equivalent for and are discarded. The one exception
  *   is the **document a same-origin frame embeds**, which a capture nests
  *   inside its `iframe` / `object` as an `html` element: its body is content
@@ -205,9 +206,9 @@ import kotlinx.coroutines.flow.onEach
  *   its own attributes intact, for a consumer that renders graphics rather
  *   than reading them — minus a `script`, an `aria-hidden` part, and the
  *   capture's annotations, which obey the same rules as everywhere else.
- *   It also decides a `data:` URI payload in the `src` / `poster` / `data`
- *   of embedded content: dropped under [SvgMode.RESOLVE], kept under
- *   [SvgMode.PRESERVE].
+ *   It also decides a placeholder URL (a `data:` payload, a `blob:` or script
+ *   URL) in the `src` / `poster` / `data` of embedded content: dropped under
+ *   [SvgMode.RESOLVE], kept under [SvgMode.PRESERVE].
  * @param keepFragmentTargets whether an `<a>` without `href` that is a
  *   named-anchor target keeps its `id` / `name` (and `title`) as a tagged `a`
  *   instead of being unwrapped like any other placeholder — so a `#sec2` link
@@ -664,15 +665,25 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
     // discarded as before.
     match({ name in EMBEDDED_CONTENT_ATTRS }) { event ->
         val allowed = EMBEDDED_CONTENT_ATTRS.getValue(event.name)
-        val attributes = preserveAttrs(event, *allowed).let { attributes ->
-            // A `data:` poster, object or frame source is kilobytes of base64
-            // a model cannot use — dropped as resolveLazyImages drops a
-            // `data:` image, and kept for a reader under SvgMode.PRESERVE.
-            if (svgMode == SvgMode.PRESERVE) attributes
-            else attributes.filter { (name, value) -> name !in EMBEDDED_URL_ATTRS || !value.isDataUrl() }
-        }
-        preserve(event.name, attributes) {
-            if (event.name in FRAME_TAGS) children(mode = "frame")
+        val preserved = preserveAttrs(event, *allowed)
+        // A placeholder poster, object or frame source — a `data:` payload
+        // (kilobytes of base64 a model cannot use), a `blob:` or script URL —
+        // is dropped by the check resolveLazyImages drops a placeholder image
+        // by, and kept for a reader under SvgMode.PRESERVE.
+        val placeholders =
+            if (svgMode == SvgMode.PRESERVE) emptyMap()
+            else preserved.filter { (name, value) -> name in EMBEDDED_URL_ATTRS && !value.isResourceUrl() }
+        val attributes = preserved - placeholders.keys
+        // Left with no source, no name and no ref, the element says nothing —
+        // unless it is a frame whose document a capture may have nested in it:
+        // only a `data:` document has an opaque origin, and so none nested.
+        val saysNothing = placeholders.isNotEmpty() &&
+            attributes.keys.none { it in EMBEDDED_URL_ATTRS || it in EMBEDDED_NAME_ATTRS } &&
+            (event.name !in FRAME_TAGS || placeholders.values.all { it.isDataUrl() })
+        if (!saysNothing) {
+            preserve(event.name, attributes) {
+                if (event.name in FRAME_TAGS) children(mode = "frame")
+            }
         }
     }
     match("html", mode = "frame") { children(mode = "frame") }
@@ -1051,6 +1062,10 @@ private val EMBEDDED_CONTENT_ATTRS: Map<String, Array<String>> = mapOf(
 // The attributes of [EMBEDDED_CONTENT_ATTRS] holding a URL (a `title` reading
 // "Data: …" is no `data:` URI).
 private val EMBEDDED_URL_ATTRS = setOf("src", "poster", "data")
+
+// The attributes that still say what an embedded element is, or that it is
+// actionable, once its source is gone.
+private val EMBEDDED_NAME_ATTRS = setOf("title", "aria-label", "name", AccessibilityAnnotations.REF)
 
 private val FORM_ELEMENT_ATTRS: Map<String, Array<String>> = mapOf(
     "form" to arrayOf("id", "action", "method", "enctype", "name", "target"),

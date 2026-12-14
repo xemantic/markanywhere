@@ -740,6 +740,26 @@ class LabelActionableElementsTest {
     }
 
     @Test
+    fun `should mark an unnamed image whose only src is a url template`() = runTest {
+        // given - resolveLazyImages drops an unfilled `a_{width}x.jpg` like any
+        // other placeholder, so the link would be left empty (#198)
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/x") { "img"("src" to "a_{width}x.jpg") { } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/x") {
+                "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
+                "img"("src" to "a_{width}x.jpg") { }
+            }
+        }
+    }
+
+    @Test
     fun `should not mark an unnamed image in a scheme a reader may resolve`() = runTest {
         // given - a `file:` image (a captured local page) survives
         // resolveLazyImages as `![](file:…)`, so the link is not empty

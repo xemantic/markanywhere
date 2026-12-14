@@ -35,9 +35,12 @@ public enum class SvgMode {
      * the pages captured in this repository the vector subtrees are 5-13% of
      * all events and up to 110 KB per page, none of it readable.
      *
-     * The same goes for every other inline `data:` payload: an `<img>` whose
-     * `src` is one keeps only its `alt` ([resolveLazyImages]), and a `data:`
-     * `poster`, `<object data>` or frame `src` is dropped ([simplifyHtml]).
+     * The same goes for an inline `data:` payload in an image or embedded
+     * source: an `<img>` whose `src` is one keeps only its `alt`
+     * ([resolveLazyImages]), and a `data:` `poster`, `<object data>` or frame
+     * `src` is dropped ([simplifyHtml]). A link's `data:` destination
+     * (`<a href="data:text/csv,…">`, a download) is kept: it is a target to
+     * follow, not an image inlined into the text.
      */
     RESOLVE,
 
