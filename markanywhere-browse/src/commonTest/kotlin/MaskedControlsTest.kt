@@ -34,12 +34,13 @@ class MaskedControlsTest {
 
     private suspend fun Calls.read(
         backendNodeIds: List<Int>,
+        prepareDom: suspend () -> Unit = {},
         enableCss: suspend () -> Unit = {},
         pushNodes: suspend (List<Int>) -> List<Int> = { ids -> ids.map { it + 100 } },
         isMaskingNode: suspend (Int) -> Boolean = { false },
     ): Set<Int> = readMaskedControls(
         backendNodeIds = backendNodeIds,
-        prepareDom = { log += "getDocument" },
+        prepareDom = { log += "getDocument"; prepareDom() },
         enableCss = { log += "enable"; enableCss() },
         disableCss = { log += "disable" },
         pushNodes = { ids -> log += "push"; pushes += ids; pushNodes(ids) },
@@ -96,6 +97,39 @@ class MaskedControlsTest {
         assert(masked == setOf(1, 2))
         assert(calls.pushes.isEmpty())
         assert(calls.log == listOf("getDocument", "enable", "disable"))
+    }
+
+    @Test
+    fun `should redact every control when css enable fails`() = runTest {
+        // given
+        val calls = Calls()
+
+        // when
+        val masked = calls.read(
+            backendNodeIds = listOf(1, 2),
+            enableCss = { error("CSS agent is not available") },
+        )
+
+        // then
+        assert(masked == setOf(1, 2))
+        assert(calls.pushes.isEmpty())
+        assert(calls.log.last() == "disable")
+    }
+
+    @Test
+    fun `should redact every control when the document cannot be obtained`() = runTest {
+        // given
+        val calls = Calls()
+
+        // when
+        val masked = calls.read(
+            backendNodeIds = listOf(1, 2),
+            prepareDom = { error("Target closed") },
+        )
+
+        // then
+        assert(masked == setOf(1, 2))
+        assert(calls.log == listOf("getDocument"))
     }
 
     @Test

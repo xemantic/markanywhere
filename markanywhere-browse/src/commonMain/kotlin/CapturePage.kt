@@ -176,7 +176,10 @@ internal suspend fun Tab.capturePage(
  *
  * This drives CDP domain state it does not own (issue #185), so only one
  * capture at a time may drive the tab, and nothing else may rely on that
- * state across it — today only [PageSession] drives a tab:
+ * state across it — today only [PageSession] drives a tab. Within one capture
+ * [layOutFindableContent] (its `forceStyles`) runs the same `DOM.getDocument`
+ * and `CSS.enable` / `CSS.disable` sequence before this one, harmless since
+ * the two run one after the other, never overlapping:
  * - `DOM.getDocument` enables the DOM agent if it was off and **invalidates
  *   every node id** handed out before it (kdriver itself calls it throughout,
  *   so its own element handles re-resolve anyway);
@@ -198,7 +201,8 @@ private suspend fun Tab.maskedControls(backendNodeIds: List<Int>): Set<Int> = re
 )
 
 /**
- * How long [readMaskedControls] waits for `CSS.enable`, which Blink may answer
+ * How long [readMaskedControls] and the findable-content layout
+ * ([layOutFindableContent]) wait for `CSS.enable`, which Blink may answer
  * only after loading the content of every stylesheet: one still in flight
  * would otherwise stall the dump without anything throwing.
  */
