@@ -30,29 +30,32 @@ import com.xemantic.markanywhere.dump.inputType
 import com.xemantic.markanywhere.dump.isMaskingTextSecurity
 import com.xemantic.markanywhere.dump.isRedactableElement
 import com.xemantic.markanywhere.dump.isRedactedControl
+import com.xemantic.markanywhere.dump.isUserScrollable
 import com.xemantic.markanywhere.dump.readsMaskedState
 import com.xemantic.markanywhere.dump.secretValueTexts
 import com.xemantic.markanywhere.dump.unrecordedDisplayOfChildren
 import com.xemantic.markanywhere.dump.withCaptureFormat
 import com.xemantic.markanywhere.dump.withoutCaptureAnnotations
+import com.xemantic.markanywhere.html.spec.isHiddenUntilFound
 import com.xemantic.markanywhere.html.spec.isHtmlWhitespace
 import com.xemantic.markanywhere.html.spec.stripAndCollapseHtmlWhitespace
 import dev.kdriver.cdp.domain.Accessibility
+import dev.kdriver.cdp.domain.CSS
 import dev.kdriver.cdp.domain.DOMSnapshot
 import dev.kdriver.cdp.domain.accessibility
+import dev.kdriver.cdp.domain.css
 import dev.kdriver.cdp.domain.dom
 import dev.kdriver.cdp.domain.dOMSnapshot
-import dev.kdriver.cdp.domain.runtime
 import dev.kdriver.core.tab.Tab
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 private const val ELEMENT_NODE = 1
@@ -60,10 +63,14 @@ private const val TEXT_NODE = 3
 
 // The computed styles requested from the snapshot, in the order its per-node
 // style lists report them.
-private val COMPUTED_STYLES = listOf("display", "visibility", "-webkit-text-security")
+private val COMPUTED_STYLES = listOf(
+    "display", "visibility", "-webkit-text-security", "overflow-x", "overflow-y"
+)
 private const val DISPLAY_STYLE = 0
 private const val VISIBILITY_STYLE = 1
 private const val TEXT_SECURITY_STYLE = 2
+private const val OVERFLOW_X_STYLE = 3
+private const val OVERFLOW_Y_STYLE = 4
 
 // the elements whose text nodes are no visible text of the page: never
 // rendered, or form controls the capture writes its own text for
@@ -97,7 +104,9 @@ internal class PageCapture(
  * `DOM.getDocument` — the latter silently omits whitespace-only text nodes
  * (DevTools-style filtering), and the downstream pipeline needs inter-tag
  * whitespace as a word separator. The snapshot also carries the computed
- * `display`/`visibility` per laid-out node, driving the display annotations.
+ * `display`/`visibility` per laid-out node, driving the display annotations —
+ * taken once Blink laid out the content find-in-page reveals (see
+ * [layOutFindableContent]).
  *
  * The walk is **lossless**: every element is captured, including the ones a
  * rendering- or accessibility-aware consumer will later drop or unwrap. The
@@ -121,9 +130,13 @@ internal suspend fun Tab.capturePage(
     refAttribute: String?,
     isActionable: (Accessibility.AXNode?) -> Boolean
 ): PageCapture {
-    val snapshot = dOMSnapshot.captureSnapshot(
-        computedStyles = COMPUTED_STYLES
-    )
+    val snapshot = layOutFindableContent {
+        dOMSnapshot.captureSnapshot(
+            computedStyles = COMPUTED_STYLES,
+            // the scroll and client sizes telling a scroll container a user can scroll
+            includeDOMRects = true
+        )
+    }
     val axNodes = accessibility.getAxTree(
         frameIds = snapshot.documents
             .map { snapshot.strings.getOrNull(it.frameId) }
@@ -142,43 +155,55 @@ internal suspend fun Tab.capturePage(
 
 /**
  * Which of the controls with these [backendNodeIds] render their text masked
- * (see [isMaskingTextSecurity]), asked of the page for every control at once —
- * through `getComputedStyle`, which answers for an element without a layout
- * box too, as in the in-page walker. A control whose style cannot be read
- * (gone from the page since the snapshot, or in a document without a window)
- * counts as masked: the capture would rather hide a plain value than show a
- * secret one. The walker, reading a windowless element as unmasked, differs
- * there on purpose — it never meets one, walking the live page from its own
- * window.
+ * (see [isMaskingTextSecurity]), each read from Blink's own computed style
+ * through `CSS.getComputedStyleForNode`, which answers for an element without
+ * a layout box too. Not through `getComputedStyle` in the page (issue #134):
+ * page script can override it, `getPropertyValue` or an element's
+ * `ownerDocument`, and a masked field then reads as unmasked and its value is
+ * dumped. A control whose style cannot be read (gone from the page since the
+ * snapshot, say) counts as masked: the capture would rather hide a plain value
+ * than show a secret one.
+ *
+ * The style is read after the snapshot the value comes from, so a mask the
+ * page lifts in between leaves that value unredacted. Not closed on purpose:
+ * pausing page script across the snapshot and these reads (`Debugger.pause`)
+ * would not hold a mask lifted by CSS alone (`:focus`, a media query, an
+ * animation) either, and a page lifting the mask is about to show the value
+ * on screen anyway.
  */
 private suspend fun Tab.maskedControls(backendNodeIds: List<Int>): Set<Int> {
     if (backendNodeIds.isEmpty()) return emptySet()
     return try {
-        coroutineScope {
-            backendNodeIds
-                .map { id -> async { id.takeIf { isMaskingTextSecurityOrUnknown(it) } } }
-                .awaitAll()
-                .filterNotNullTo(mutableSetOf())
-        }
-    } finally {
-        withContext(NonCancellable) {
-            try {
-                runtime.releaseObjectGroup(MASKING_OBJECT_GROUP)
-            } catch (_: Exception) {
-                // a release that fails leaves the group to the page's lifetime; the capture stands
+        // a node id exists only below a document the DOM agent handed out
+        dom.getDocument(depth = 0)
+        css.enable()
+        try {
+            coroutineScope {
+                backendNodeIds
+                    .map { id -> async { id.takeIf { isMaskingTextSecurityOrUnknown(it) } } }
+                    .awaitAll()
+                    .filterNotNullTo(mutableSetOf())
+            }
+        } finally {
+            withContext(NonCancellable) {
+                try {
+                    css.disable()
+                } catch (_: Exception) {
+                    // an agent left enabled costs only its events; the capture stands
+                }
             }
         }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        backendNodeIds.toSet()
     }
 }
 
 private suspend fun Tab.isMaskingTextSecurityOrUnknown(backendNodeId: Int): Boolean = try {
-    val element = dom.resolveNode(backendNodeId = backendNodeId, objectGroup = MASKING_OBJECT_GROUP).`object`
-    val call = runtime.callFunctionOn(
-        functionDeclaration = TEXT_SECURITY_FUNCTION,
-        objectId = element.objectId,
-        returnByValue = true
-    )
-    call.exceptionDetails != null || isMaskingAnswer(call.result.value)
+    val nodeId = dom.pushNodesByBackendIdsToFrontend(listOf(backendNodeId)).nodeIds.single()
+    // 0: no such node any more
+    nodeId == 0 || isMaskingComputedStyle(css.getComputedStyleForNode(nodeId).computedStyle)
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
@@ -186,21 +211,16 @@ private suspend fun Tab.isMaskingTextSecurityOrUnknown(backendNodeId: Int): Bool
 }
 
 /**
- * Whether the page's answer to the text-security lookup — the value
- * `getPropertyValue('-webkit-text-security')` returned — renders the control
- * masked (see [isMaskingTextSecurity]). Anything but a string (`undefined`
- * from a page overriding `getComputedStyle`, say) leaves the masking unknown,
- * so it counts as masked.
+ * Whether the [computedStyle] Blink reported for a control renders it masked
+ * (see [isMaskingTextSecurity]). A style without `-webkit-text-security`
+ * leaves the masking unknown, so it counts as masked.
  */
-internal fun isMaskingAnswer(value: JsonElement?): Boolean =
-    if (value is JsonPrimitive && value.isString) isMaskingTextSecurity(value.content) else true
+internal fun isMaskingComputedStyle(computedStyle: List<CSS.CSSComputedStyleProperty>): Boolean =
+    computedStyle.firstOrNull { it.name == TEXT_SECURITY_PROPERTY }
+        ?.let { isMaskingTextSecurity(it.value) }
+        ?: true
 
-private const val MASKING_OBJECT_GROUP = "markanywhere-masking"
-
-// the element's own window: a control in a frame has the frame's styles; an
-// element of a windowless (inert) document throws, which counts as masked
-private const val TEXT_SECURITY_FUNCTION =
-    "function() { return this.ownerDocument.defaultView.getComputedStyle(this).getPropertyValue('-webkit-text-security'); }"
+private val TEXT_SECURITY_PROPERTY = COMPUTED_STYLES[TEXT_SECURITY_STYLE]
 
 /**
  * Walks the main-frame document of [snapshot] (and, through their embedding
@@ -229,10 +249,10 @@ internal suspend fun captureEvents(
         documents = { index -> documents[index] },
         axIndex = buildMap {
             axNodes.forEach { node ->
-                node.backendDOMNodeId?.let {
-                    @OptIn(ExperimentalStdlibApi::class)
-                    getOrPutIfMissing(it) { node }
-                }
+                val id = node.backendDOMNodeId ?: return@forEach
+                // first wins, the stored value itself is not needed
+                @OptIn(ExperimentalStdlibApi::class)
+                val _ = getOrPutIfMissing(id) { node }
             }
         },
         refAttribute = refAttribute,
@@ -290,9 +310,9 @@ internal class SnapshotDom(
 
     /**
      * The backend node ids of the controls rendering their text masked though
-     * not laid out — those of [maskReadersOutsideLayout] the page reported
-     * masked when asked. Set before the walk: the snapshot reports no computed
-     * style for these, so they can only be judged once the page has answered.
+     * not laid out — those of [maskReadersOutsideLayout] Blink's computed style
+     * reported masked when asked. Set before the walk: the snapshot reports no
+     * computed style for these, so they can only be judged once it has answered.
      */
     var maskedOutsideLayout: Set<Int> = emptySet()
 
@@ -337,6 +357,38 @@ internal class SnapshotDom(
      */
     private val textSecurity: Map<Int, String> = computedStyle(TEXT_SECURITY_STYLE)
 
+    /**
+     * The laid-out elements a user can scroll ([isUserScrollable]), judged from
+     * their computed `overflow` and the scroll and client sizes of their DOM
+     * rects — absent from a snapshot captured without them.
+     */
+    private val userScrollable: Set<Int> = buildSet {
+        val nodeIndex = layout.nodeIndex
+        val scrollRects = layout.scrollRects ?: return@buildSet
+        val clientRects = layout.clientRects ?: return@buildSet
+        val overflowX = computedStyle(OVERFLOW_X_STYLE)
+        val overflowY = computedStyle(OVERFLOW_Y_STYLE)
+        nodeIndex.forEachIndexed { i, node ->
+            if (!isElement(node)) return@forEachIndexed
+            val scroll = scrollRects.getOrNull(i) ?: return@forEachIndexed
+            val client = clientRects.getOrNull(i) ?: return@forEachIndexed
+            if (scroll.size < 4 || client.size < 4) return@forEachIndexed
+            if (isUserScrollable(
+                    element = name(node),
+                    overflowX = overflowX[node],
+                    overflowY = overflowY[node],
+                    scrollWidth = scroll[2].roundToInt(),
+                    scrollHeight = scroll[3].roundToInt(),
+                    clientWidth = client[2].roundToInt(),
+                    clientHeight = client[3].roundToInt(),
+                )
+            ) add(node)
+        }
+    }
+
+    /** Whether a user can scroll this element (see [userScrollable]). */
+    fun scrollsByUser(element: Int): Boolean = element in userScrollable
+
     /** The laid-out node indexes — those the snapshot reports computed styles for. */
     private val laidOut: Set<Int> = layout.nodeIndex.toSet()
 
@@ -355,6 +407,48 @@ internal class SnapshotDom(
         readsMaskedState(name(index), attributes) &&
                 !isRedactedControl(name(index), attributes, FormControlState(masked = false))
     }.map { backendNodeId(it) }
+
+    /**
+     * The backend node ids of one element of each run of findable content
+     * Blink skipped laying out (see [layOutFindableContent]): content the
+     * browser skips rendering though find-in-page and fragment navigation
+     * reveal it — the children of a laid-out element hidden until found, and
+     * of a laid-out closed `<details>` but the `<summary>` it shows. Picked is
+     * the first element of the content, unless it is laid out already (Blink
+     * laid the content out itself, or an earlier round had it laid out) or it
+     * is in [forced] (forcing it changed nothing, as for a `display:none`
+     * element). A root that is not laid out itself — below a `display:none`
+     * or an author `content-visibility: hidden`, which find-in-page skips —
+     * is left alone, its content hidden for good.
+     */
+    fun findableContentOutsideLayout(forced: Set<Int> = emptySet()): List<Int> =
+        nodeType.indices.mapNotNull { index ->
+            if (index !in laidOut || !revealsContentOnFind(index)) return@mapNotNull null
+            val content = children[index].filter { isElement(it) }.let { elements ->
+                if (name(index) != "details") elements
+                else elements.minus(elements.firstOrNull { name(it) == "summary" } ?: -1)
+            }.firstOrNull() ?: return@mapNotNull null
+            backendNodeId(content).takeIf { content !in laidOut && it !in forced }
+        }
+
+    /**
+     * Whether this node is an element whose content the browser reveals on
+     * find: one hidden until found, or a closed `<details>`.
+     */
+    private fun revealsContentOnFind(index: Int): Boolean =
+        isElement(index) && (
+                attribute(index, "hidden")?.let { isHiddenUntilFound(it) } == true
+                        || (name(index) == "details" && attribute(index, "open") == null)
+                )
+
+    /** The value of the element's [name]d markup attribute, without decoding them all. */
+    private fun attribute(index: Int, name: String): String? {
+        val flat = attributes[index]
+        for (i in 0 until flat.size - 1 step 2) {
+            if (string(flat[i]) == name) return string(flat[i + 1]).orEmpty()
+        }
+        return null
+    }
 
     /**
      * One computed style per laid-out node index, [slot] indexing the
@@ -589,8 +683,8 @@ internal class SnapshotDom(
      * Whether the control renders its text masked (see [isMaskingTextSecurity]),
      * judged only for a control whose capture reads it ([readsMaskedState]):
      * by its computed style when it is laid out — masked when the snapshot
-     * left that style out, its masking unknown — else as the page answered for
-     * it ([maskedOutsideLayout]). Laid out means reported in the layout tree,
+     * left that style out, its masking unknown — else as Blink answered for
+     * it when asked ([maskedOutsideLayout]). Laid out means reported in the layout tree,
      * the criterion [maskReadersOutsideLayout] picks the controls to ask by.
      */
     private fun isMasked(index: Int, attributes: Map<String, String>): Boolean =
@@ -1139,6 +1233,11 @@ internal class DomEventBuilder(
         // only — most other ignored nodes are structurally meaningful.
         if (dom.name(element) == "img" && element.axNode(dom)?.ignored == true) {
             result[AccessibilityAnnotations.IGNORED] = "true"
+        }
+        // A browser makes a scroll container focusable, which Blink's
+        // accessibility tree does not report, so it carries no ref.
+        if (dom.scrollsByUser(element)) {
+            result[AccessibilityAnnotations.SCROLLABLE] = "true"
         }
         return result.withResolvedAccessibleName(dom, element)
     }

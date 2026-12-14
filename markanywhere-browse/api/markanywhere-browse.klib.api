@@ -1,0 +1,41 @@
+// Klib ABI Dump
+// Targets: [js, linuxArm64, linuxX64, macosArm64, mingwX64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-browse>
+final class com.xemantic.markanywhere.browse/PageLoad { // com.xemantic.markanywhere.browse/PageLoad|null[0]
+    constructor <init>(dev.kdriver.core.tab/ReadyState?, kotlin/Boolean, kotlin/Boolean) // com.xemantic.markanywhere.browse/PageLoad.<init>|<init>(dev.kdriver.core.tab.ReadyState?;kotlin.Boolean;kotlin.Boolean){}[0]
+
+    final val domIdle // com.xemantic.markanywhere.browse/PageLoad.domIdle|{}domIdle[0]
+        final fun <get-domIdle>(): kotlin/Boolean // com.xemantic.markanywhere.browse/PageLoad.domIdle.<get-domIdle>|<get-domIdle>(){}[0]
+    final val networkIdle // com.xemantic.markanywhere.browse/PageLoad.networkIdle|{}networkIdle[0]
+        final fun <get-networkIdle>(): kotlin/Boolean // com.xemantic.markanywhere.browse/PageLoad.networkIdle.<get-networkIdle>|<get-networkIdle>(){}[0]
+    final val parsed // com.xemantic.markanywhere.browse/PageLoad.parsed|{}parsed[0]
+        final fun <get-parsed>(): kotlin/Boolean // com.xemantic.markanywhere.browse/PageLoad.parsed.<get-parsed>|<get-parsed>(){}[0]
+    final val readyState // com.xemantic.markanywhere.browse/PageLoad.readyState|{}readyState[0]
+        final fun <get-readyState>(): dev.kdriver.core.tab/ReadyState? // com.xemantic.markanywhere.browse/PageLoad.readyState.<get-readyState>|<get-readyState>(){}[0]
+    final val settled // com.xemantic.markanywhere.browse/PageLoad.settled|{}settled[0]
+        final fun <get-settled>(): kotlin/Boolean // com.xemantic.markanywhere.browse/PageLoad.settled.<get-settled>|<get-settled>(){}[0]
+
+    final fun component1(): dev.kdriver.core.tab/ReadyState? // com.xemantic.markanywhere.browse/PageLoad.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // com.xemantic.markanywhere.browse/PageLoad.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // com.xemantic.markanywhere.browse/PageLoad.component3|component3(){}[0]
+    final fun copy(dev.kdriver.core.tab/ReadyState? = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): com.xemantic.markanywhere.browse/PageLoad // com.xemantic.markanywhere.browse/PageLoad.copy|copy(dev.kdriver.core.tab.ReadyState?;kotlin.Boolean;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.browse/PageLoad.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.browse/PageLoad.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.browse/PageLoad.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.browse/PageSession { // com.xemantic.markanywhere.browse/PageSession|null[0]
+    constructor <init>(dev.kdriver.core.tab/Tab) // com.xemantic.markanywhere.browse/PageSession.<init>|<init>(dev.kdriver.core.tab.Tab){}[0]
+
+    final suspend fun dump(): com.xemantic.markanywhere.dump/SemanticEventDump // com.xemantic.markanywhere.browse/PageSession.dump|dump(){}[0]
+    final suspend fun element(kotlin/String): dev.kdriver.core.dom/Element // com.xemantic.markanywhere.browse/PageSession.element|element(kotlin.String){}[0]
+}
+
+final suspend fun (dev.kdriver.core.tab/Tab).com.xemantic.markanywhere.browse/waitForDomIdle(kotlin.time/Duration = ..., kotlin.time/Duration = ...): kotlin/Boolean // com.xemantic.markanywhere.browse/waitForDomIdle|waitForDomIdle@dev.kdriver.core.tab.Tab(kotlin.time.Duration;kotlin.time.Duration){}[0]
+final suspend fun (dev.kdriver.core.tab/Tab).com.xemantic.markanywhere.browse/waitForNetworkIdle(kotlin.time/Duration = ..., kotlin.time/Duration = ..., kotlin/Int = ...): kotlin/Boolean // com.xemantic.markanywhere.browse/waitForNetworkIdle|waitForNetworkIdle@dev.kdriver.core.tab.Tab(kotlin.time.Duration;kotlin.time.Duration;kotlin.Int){}[0]
+final suspend fun (dev.kdriver.core.tab/Tab).com.xemantic.markanywhere.browse/waitUntilLoaded(kotlin.time/Duration = ..., kotlin.time/Duration = ..., kotlin.time/Duration = ...): com.xemantic.markanywhere.browse/PageLoad // com.xemantic.markanywhere.browse/waitUntilLoaded|waitUntilLoaded@dev.kdriver.core.tab.Tab(kotlin.time.Duration;kotlin.time.Duration;kotlin.time.Duration){}[0]

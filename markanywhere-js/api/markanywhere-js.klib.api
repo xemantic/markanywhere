@@ -1,0 +1,10 @@
+// Klib ABI Dump
+// Targets: [js]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-js>
+final fun (org.w3c.dom/Element).com.xemantic.markanywhere.js/toSemanticEvents(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.js/toSemanticEvents|toSemanticEvents@org.w3c.dom.Element(){}[0]
+final suspend fun (org.w3c.dom/Element).com.xemantic.markanywhere.js/appendSemanticEvents(kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>) // com.xemantic.markanywhere.js/appendSemanticEvents|appendSemanticEvents@org.w3c.dom.Element(kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>){}[0]

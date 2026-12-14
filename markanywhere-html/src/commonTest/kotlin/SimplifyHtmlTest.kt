@@ -17,9 +17,11 @@
 package com.xemantic.markanywhere.html
 
 import com.xemantic.kotlin.test.assert
+import com.xemantic.kotlin.test.sameAsHtml
 import com.xemantic.markanywhere.dump.AccessibilityAnnotations
 import com.xemantic.markanywhere.flow.semanticEvents
 import com.xemantic.markanywhere.render.MARKDOWN_NATIVE_MARK_NAMES
+import com.xemantic.markanywhere.render.renderHtml
 import com.xemantic.markanywhere.test.sameAs
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -458,6 +460,139 @@ class SimplifyHtmlTest {
     }
 
     @Test
+    fun `should unwrap an a without href carrying an id by default`() = runTest {
+        // given - a named-anchor target: kept only on request, since the
+        // Markdown renderer cannot carry it (issue #138)
+        val input = semanticEvents(tagged = true) {
+            "h2" {
+                "a"("id" to "sec2") { }
+                +"Section 2"
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "h2" { +"Section 2" }
+        }
+    }
+
+    @Test
+    fun `should keep a fragment target a with its id when asked to`() = runTest {
+        // given - a `#sec2` link elsewhere points at the anchor's `id` (issue #138)
+        val input = semanticEvents(tagged = true) {
+            "h2" {
+                "a"("id" to "sec2", "class" to "anchor") { }
+                +"Section 2"
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepFragmentTargets = true)
+
+        // then - a tag, not a Markdown link: there is no destination
+        output sameAs semanticEvents {
+            "h2" {
+                tag("a", "id" to "sec2") { }
+                +"Section 2"
+            }
+        }
+    }
+
+    @Test
+    fun `should keep a fragment target a with its name when asked to`() = runTest {
+        // given - the legacy named anchor: fragment navigation resolves an
+        // `a` element's `name` like an `id`
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a"("name" to "intro") { +"Introduction" }
+                +" text"
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepFragmentTargets = true)
+
+        // then
+        output sameAs semanticEvents {
+            "p" {
+                tag("a", "name" to "intro") { +"Introduction" }
+                +" text"
+            }
+        }
+    }
+
+    @Test
+    fun `should unwrap an a without href whose id is blank even when keeping fragment targets`() = runTest {
+        // given - a whitespace-only id names nothing a link can point at
+        val input = semanticEvents(tagged = true) {
+            "p" { "a"("id" to " ") { +"x" } }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepFragmentTargets = true)
+
+        // then
+        output sameAs semanticEvents {
+            "p" { +"x" }
+        }
+    }
+
+    @Test
+    fun `should unwrap a scripted a without href even when keeping fragment targets`() = runTest {
+        // given - an `id` on a scripted control is a hook for code, not a
+        // target (the Bing `sw_clx` shape), whichever signal gives it away
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a"("id" to "sw_clx", "role" to "button") { +"a" }
+                "a"("id" to "b", "tabindex" to "0") { +"b" }
+                "a"("id" to "c", "onclick" to "go()") { +"c" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepFragmentTargets = true)
+
+        // then
+        output sameAs semanticEvents {
+            "p" {
+                +"a"
+                +"b"
+                +"c"
+            }
+        }
+    }
+
+    @Test
+    fun `should keep a fragment target in the rendered HTML when asked to`() = runTest {
+        // given
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "h2" {
+                    "a"("id" to "sec2") { }
+                    +"Section 2"
+                }
+                "p" { "a"("href" to "#sec2") { +"back" } }
+            }
+        }
+
+        // when
+        val html = input.simplifyHtml(keepFragmentTargets = true).renderHtml()
+
+        // then
+        html sameAsHtml """
+            <h2>
+              <a id="sec2"></a>Section 2
+            </h2>
+            <p>
+              <a href="#sec2">back</a>
+            </p>
+        """.trimIndent()
+    }
+
+    @Test
     fun `should unwrap an a without href wrapping block content`() = runTest {
         // given
         val input = semanticEvents(tagged = true) {
@@ -871,6 +1006,386 @@ class SimplifyHtmlTest {
     }
 
     @Test
+    fun `should keep a focusable separator as a control carrying its ref and value`() = runTest {
+        // given — a focusable separator is a splitter widget (ARIA), not a
+        // thematic break: a `---` would drop the ref, the name and the value
+        val input = semanticEvents(tagged = true) {
+            "x-splitter"(
+                "role" to "separator",
+                "tabindex" to "0",
+                "aria-valuenow" to "50",
+                "aria-label" to "Resize",
+                AccessibilityAnnotations.REF to "7",
+            ) { }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepAttributes = setOf(AccessibilityAnnotations.REF))
+
+        // then
+        output sameAs semanticEvents {
+            tag(
+                "x-splitter",
+                "role" to "separator",
+                "aria-valuenow" to "50",
+                "aria-label" to "Resize",
+                AccessibilityAnnotations.REF to "7",
+            ) { }
+        }
+    }
+
+    @Test
+    fun `should keep the value of a generic control built on a div`() = runTest {
+        // given — a slider made of a `<div>`: its value is its state
+        val input = semanticEvents(tagged = true) {
+            "div"(
+                "role" to "slider",
+                "aria-valuenow" to "3",
+                "aria-valuemin" to "1",
+                "aria-valuemax" to "5",
+                "aria-valuetext" to "3 stars",
+                AccessibilityAnnotations.REF to "4",
+            ) { }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepAttributes = setOf(AccessibilityAnnotations.REF))
+
+        // then
+        output sameAs semanticEvents {
+            tag(
+                "div",
+                "role" to "slider",
+                "aria-valuenow" to "3",
+                "aria-valuemin" to "1",
+                "aria-valuemax" to "5",
+                "aria-valuetext" to "3 stars",
+                AccessibilityAnnotations.REF to "4",
+            ) { }
+        }
+    }
+
+    @Test
+    fun `should not promote a block role inside running text`() = runTest {
+        // given — a paragraph holds only inline content, so a heading, a list
+        // item, a separator or a cell there cannot become a Markdown block
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                +"Hello "
+                "x-name"("role" to "heading") { +"World" }
+                +" and "
+                "span"("role" to "listitem") { +"A" }
+                +" "
+                "span"("role" to "separator") { }
+                +" "
+                "span"("role" to "gridcell") { +"x" }
+                +" end"
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then — the elements unwrap into the running text
+        output sameAs semanticEvents {
+            "p" {
+                +"Hello "
+                +"World"
+                +" and "
+                +"A"
+                +" "
+                +" "
+                +"x"
+                +" end"
+            }
+        }
+    }
+
+    @Test
+    fun `should not promote a block role nested deeper inside running text`() = runTest {
+        // given — inside emphasis inside a heading, and inside a role heading
+        val input = semanticEvents(tagged = true) {
+            "h3" { "b" { "span"("role" to "heading") { +"a" } } }
+            "div"("role" to "heading") { "span"("role" to "separator") { } }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "h3" { "strong" { +"a" } }
+            "h2" { }
+        }
+    }
+
+    @Test
+    fun `should not promote a block role on an inline box`() = runTest {
+        // given — the capture laid the element out inline, inside a line of text
+        val input = semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                +"Hello "
+                "span"("role" to "heading", AccessibilityAnnotations.DISPLAY to "inline") { +"World" }
+                +" end"
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            +"Hello "
+            +"World"
+            +" end"
+        }
+    }
+
+    @Test
+    fun `should promote a block role on a block box`() = runTest {
+        // given — a `span` the capture laid out as a block is one
+        val input = semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                "span"("role" to "heading", AccessibilityAnnotations.DISPLAY to "block") { +"World" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "h2" { +"World" }
+        }
+    }
+
+    @Test
+    fun `should not promote a heading role on an inline-block box`() = runTest {
+        // given — an inline-block sits on the line of text around it
+        val input = semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                +"Hello "
+                "span"("role" to "heading", AccessibilityAnnotations.DISPLAY to "inline-block") { +"World" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            +"Hello "
+            +"World"
+        }
+    }
+
+    @Test
+    fun `should promote a list laid out as an inline flex or inline-block container`() = runTest {
+        // given — the container lays its items out as blocks whatever its own
+        // box is
+        val input = semanticEvents(tagged = true) {
+            "div"("role" to "list", AccessibilityAnnotations.DISPLAY to "inline-flex") {
+                "div"("role" to "listitem", AccessibilityAnnotations.DISPLAY to "block") { +"A" }
+                "div"("role" to "listitem", AccessibilityAnnotations.DISPLAY to "block") { +"B" }
+            }
+            "div"("role" to "list", AccessibilityAnnotations.DISPLAY to "inline-block") {
+                "div"("role" to "listitem", AccessibilityAnnotations.DISPLAY to "block") { +"C" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "ul" {
+                "li" { +"A" }
+                "li" { +"B" }
+            }
+            "ul" {
+                "li" { +"C" }
+            }
+        }
+    }
+
+    @Test
+    fun `should promote a table and a grid laid out as inline table or inline grid`() = runTest {
+        // given
+        val input = semanticEvents(tagged = true) {
+            "div"("role" to "table", AccessibilityAnnotations.DISPLAY to "inline-table") {
+                "div"("role" to "row", AccessibilityAnnotations.DISPLAY to "table-row") {
+                    "div"("role" to "cell", AccessibilityAnnotations.DISPLAY to "table-cell") { +"a" }
+                }
+            }
+            "div"("role" to "grid", AccessibilityAnnotations.DISPLAY to "inline-grid") {
+                "div"("role" to "row", AccessibilityAnnotations.DISPLAY to "contents") {
+                    "div"("role" to "gridcell", AccessibilityAnnotations.DISPLAY to "block") { +"b" }
+                }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "table" { "tr" { "td" { +"a" } } }
+            "table" { "tr" { "td" { +"b" } } }
+        }
+    }
+
+    @Test
+    fun `should not promote a block role inside a table cell`() = runTest {
+        // given — a GFM cell holds one line, native or promoted
+        val input = semanticEvents(tagged = true) {
+            "table" {
+                "tr" {
+                    "td" { "div"("role" to "heading") { +"Total" } }
+                }
+            }
+            "div"("role" to "table") {
+                "div"("role" to "row") {
+                    "div"("role" to "cell") {
+                        "div"("role" to "separator") { }
+                        +"x"
+                    }
+                }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "table" { "tr" { "td" { +"Total" } } }
+            "table" { "tr" { "td" { +"x" } } }
+        }
+    }
+
+    @Test
+    fun `should promote container roles on an inline box holding blocks`() = runTest {
+        // given — an unstyled custom element computes `display: inline`
+        // whatever it holds: block children make it block-in-inline layout,
+        // not a line of text
+        val input = semanticEvents(tagged = true) {
+            "app-nav"("role" to "navigation", AccessibilityAnnotations.DISPLAY to "inline") {
+                "div"("role" to "list", AccessibilityAnnotations.DISPLAY to "block") {
+                    "div"("role" to "listitem", AccessibilityAnnotations.DISPLAY to "block") { +"Home" }
+                }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("nav") {
+                "ul" {
+                    "li" { +"Home" }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should promote a list and its items all laid out as inline boxes`() = runTest {
+        // given — only a heading, a paragraph or a separator sits in a line of
+        // text; a list keeps its items whatever boxes they are
+        val input = semanticEvents(tagged = true) {
+            "span"("role" to "list", AccessibilityAnnotations.DISPLAY to "inline") {
+                "span"("role" to "listitem", AccessibilityAnnotations.DISPLAY to "inline") { +"A" }
+                "span"("role" to "listitem", AccessibilityAnnotations.DISPLAY to "inline") { +"B" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "ul" {
+                "li" { +"A" }
+                "li" { +"B" }
+            }
+        }
+    }
+
+    @Test
+    fun `should promote block roles inside inline formatting as native blocks are`() = runTest {
+        // given — a `<b><ul>` keeps its list and a `<strong><h2>` its heading
+        // (the renderer opens the raw tag as a block), so roles do the same
+        val input = semanticEvents(tagged = true) {
+            "b" {
+                "div"("role" to "list") {
+                    "div"("role" to "listitem") { +"a" }
+                }
+            }
+            "strong" {
+                "div"("role" to "heading") { +"b" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("b") {
+                "ul" {
+                    "li" { +"a" }
+                }
+            }
+            tag("strong") {
+                "h2" { +"b" }
+            }
+        }
+    }
+
+    @Test
+    fun `should not promote a block role inside a code role`() = runTest {
+        // given — inline code holds running text
+        val input = semanticEvents(tagged = true) {
+            "span"("role" to "code") { "span"("role" to "heading") { +"x" } }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "code" { +"x" }
+        }
+    }
+
+    @Test
+    fun `should promote the cells of a grid laid out as inline boxes`() = runTest {
+        // given — a cell's place is decided by its row, whatever box it is
+        val input = semanticEvents(tagged = true) {
+            "div"("role" to "table", AccessibilityAnnotations.DISPLAY to "block") {
+                "div"("role" to "row", AccessibilityAnnotations.DISPLAY to "block") {
+                    "span"("role" to "cell", AccessibilityAnnotations.DISPLAY to "inline-block") { +"a" }
+                    "span"("role" to "cell", AccessibilityAnnotations.DISPLAY to "inline-block") { +"b" }
+                }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "table" {
+                "tr" {
+                    "td" { +"a" }
+                    "td" { +"b" }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `should unwrap a role presentation element keeping its children`() = runTest {
         // given — role="presentation" strips this element's own semantics (a
         // normally-preserved nav) while its content still flows through. Note we
@@ -991,12 +1506,13 @@ class SimplifyHtmlTest {
     }
 
     @Test
-    fun `DIVERGENCE - should not promote by a known role after an unknown first token`() = runTest {
-        // given — a browser takes the first role token it recognises, so Chrome
-        // reads `role="foo heading"` as a heading; we read only the first
-        // token, so an unknown one leaves the element unpromoted
+    fun `should promote by the first recognised token of a role list`() = runTest {
+        // given — a browser takes the first role token it recognises (WAI-ARIA
+        // 1.2 §7.1), skipping an unknown one and an abstract role an author
+        // must not use, so Chrome reads both as their second token
         val input = semanticEvents(tagged = true) {
             "div"("role" to "foo heading", "aria-level" to "3") { +"Unknown first" }
+            "div"("role" to "landmark navigation") { +"Abstract first" }
         }
 
         // when
@@ -1004,7 +1520,42 @@ class SimplifyHtmlTest {
 
         // then
         output sameAs semanticEvents {
-            +"Unknown first"
+            "h3" { +"Unknown first" }
+            tag("nav") { +"Abstract first" }
+        }
+    }
+
+    @Test
+    fun `should read a role list of only unrecognised tokens as no role`() = runTest {
+        // given
+        val input = semanticEvents(tagged = true) {
+            "div"("role" to "foo section") { +"No role" }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then — a generic container, unwrapped
+        output sameAs semanticEvents {
+            +"No role"
+        }
+    }
+
+    @Test
+    fun `should unwrap by a presentation role after an unrecognised token`() = runTest {
+        // given
+        val input = semanticEvents(tagged = true) {
+            "nav"("role" to "foo presentation") {
+                "p" { +"laid out" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            "p" { +"laid out" }
         }
     }
 
@@ -3289,6 +3840,50 @@ class SimplifyHtmlTest {
             tag("object", "data" to "a.pdf", "type" to "application/pdf") { }
             tag("embed", "src" to "a.swf", "type" to "application/x-shockwave-flash") { }
             "p" { +"after" }
+        }
+    }
+
+    @Test
+    fun `should drop the data uri payload of embedded content`() = runTest {
+        // given - a `data:` poster, object or frame source is kilobytes of
+        // base64 a model cannot use, like a `data:` image (issue #142)
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "video"("src" to "clip.mp4", "poster" to "data:image/jpeg;base64,/9j/4AAQ") { }
+                "object"("data" to " DATA:image/svg+xml,%3Csvg%3E", "type" to "image/svg+xml") { }
+                "iframe"("src" to "data:text/html,%3Cp%3Ehi", "title" to "Ad") { }
+                "embed"("src" to "a.swf") { }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("video", "src" to "clip.mp4") { }
+            tag("object", "type" to "image/svg+xml") { }
+            tag("iframe", "title" to "Ad") { }
+            tag("embed", "src" to "a.swf") { }
+        }
+    }
+
+    @Test
+    fun `should keep the data uri payload of embedded content when preserving graphics`() = runTest {
+        // given - SvgMode.PRESERVE renders for a reader, who sees a poster
+        // whatever its format, as it keeps a `data:` image
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "video"("src" to "clip.mp4", "poster" to "data:image/jpeg;base64,/9j/4AAQ") { }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(svgMode = SvgMode.PRESERVE)
+
+        // then
+        output sameAs semanticEvents {
+            tag("video", "src" to "clip.mp4", "poster" to "data:image/jpeg;base64,/9j/4AAQ") { }
         }
     }
 

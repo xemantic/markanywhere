@@ -624,6 +624,133 @@ class HtmlToMarkdownTest {
     }
 
     @Test
+    fun `should break the stacked boxes inside a display contents wrapper into paragraphs`() = runTest {
+        // given — issue #154
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "div"(AccessibilityAnnotations.DISPLAY to "block") { +"X" }
+                "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                    +"Intro"
+                    "div"(AccessibilityAnnotations.DISPLAY to "contents") {
+                        "div"(AccessibilityAnnotations.DISPLAY to "block") { +"A" }
+                        "div"(AccessibilityAnnotations.DISPLAY to "block") { +"B" }
+                    }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            X
+
+            Intro
+
+            A
+
+            B
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should break the stacked boxes inside an indented display contents wrapper into paragraphs`() = runTest {
+        // given — review of #154: the inter-tag whitespace a captured DOM carries
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "div"(AccessibilityAnnotations.DISPLAY to "block") { +"X" }
+                +"\n  "
+                "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                    +"Intro"
+                    +"\n  "
+                    "div"(AccessibilityAnnotations.DISPLAY to "contents") {
+                        +"\n    "
+                        "div"(AccessibilityAnnotations.DISPLAY to "block") { +"A" }
+                        +"\n    "
+                        "div"(AccessibilityAnnotations.DISPLAY to "block") { +"B" }
+                        +"\n  "
+                    }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            X
+
+            Intro
+
+            A
+
+            B
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should break the loose text after a formatting element displayed as a block`() = runTest {
+        // given — issue #154
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "div" {
+                    +"X"
+                    "strong"(AccessibilityAnnotations.DISPLAY to "block") { +"A" }
+                    +"tail"
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            X
+
+            **A**
+
+            tail
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should break the document a same-origin frame embeds into paragraphs`() = runTest {
+        // given — issue #154
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "p" { +"x" }
+                "iframe"("src" to "f") {
+                    "html" {
+                        "body" {
+                            "div" { +"A" }
+                            "div" { +"B" }
+                        }
+                    }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            x
+
+            <iframe src="f">
+
+            A
+
+            B
+
+            </iframe>
+        """.trimIndent()
+    }
+
+    @Test
     fun `should keep the cells of a CSS table row on one line`() = runTest {
         // given — a table laid out by CSS on divs, not a data table
         val page = semanticEvents(tagged = true) {
@@ -739,6 +866,356 @@ class HtmlToMarkdownTest {
             - About
             
             </menu>
+        """.trimIndent()
+        reRendered sameAs markdown
+    }
+
+    @Test
+    fun `should round-trip block roles inside running text`() = runTest {
+        // given — issue #165: promoted to blocks, these broke the paragraph
+        // into lines the next parse reads differently (`Hello\n## World`)
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "p" {
+                    +"Hello "
+                    "x-name"("role" to "heading") { +"World" }
+                    +" end"
+                }
+                "p" {
+                    +"See "
+                    "span"("role" to "listitem") { +"A" }
+                }
+                "p" {
+                    +"a "
+                    "span"("role" to "separator") { }
+                    +" b"
+                }
+                "p" {
+                    +"x "
+                    "span"("role" to "gridcell") { +"A" }
+                    +" y"
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            Hello World end
+
+            See A
+
+            a b
+
+            x A y
+        """.trimIndent()
+        reRendered sameAs markdown
+    }
+
+    @Test
+    fun `should round-trip a heading role inside a table cell`() = runTest {
+        // given — issue #165: a heading in a cell broke the row
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "table" {
+                    "tr" { "th" { +"Item" } }
+                    "tr" { "td" { "div"("role" to "heading") { +"Total" } } }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            | Item |
+            | --- |
+            | Total |
+        """.trimIndent()
+        reRendered sameAs markdown
+    }
+
+    @Test
+    fun `should round-trip container roles on an inline box and in formatting`() = runTest {
+        // given — issue #165: a container role on an inline box, or inside
+        // inline formatting, still holds blocks
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "app-nav"("role" to "navigation", AccessibilityAnnotations.DISPLAY to "inline") {
+                    "div"("role" to "list", AccessibilityAnnotations.DISPLAY to "block") {
+                        "div"("role" to "listitem", AccessibilityAnnotations.DISPLAY to "block") { +"Home" }
+                        "div"("role" to "listitem", AccessibilityAnnotations.DISPLAY to "block") { +"News" }
+                    }
+                }
+                "b"(AccessibilityAnnotations.DISPLAY to "inline") {
+                    "div"("role" to "list", AccessibilityAnnotations.DISPLAY to "block") {
+                        "div"("role" to "listitem", AccessibilityAnnotations.DISPLAY to "block") { +"a" }
+                    }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            <nav>
+            
+            - Home
+            - News
+            
+            </nav>
+            <b>
+            
+            - a
+            
+            </b>
+        """.trimIndent()
+        reRendered sameAs markdown
+    }
+
+    @Test
+    fun `should keep every column after an empty ref-bearing first row`() = runTest {
+        // given - issue #165: an empty first row carrying a ref, native and
+        // promoted from roles
+        val native = semanticEvents(tagged = true) {
+            "body" {
+                "table" {
+                    "tr"(AccessibilityAnnotations.REF to "1") { }
+                    "tr" {
+                        "td" { +"A" }
+                        "td" { +"B" }
+                    }
+                    "tr" {
+                        "td" { +"C" }
+                        "td" { +"D" }
+                    }
+                }
+            }
+        }
+        val promoted = semanticEvents(tagged = true) {
+            "body" {
+                "div"("role" to "table") {
+                    "div"("role" to "row", AccessibilityAnnotations.REF to "1") { }
+                    "div"("role" to "row") {
+                        "div"("role" to "cell") { +"A" }
+                        "div"("role" to "cell") { +"B" }
+                    }
+                    "div"("role" to "row") {
+                        "div"("role" to "cell") { +"C" }
+                        "div"("role" to "cell") { +"D" }
+                    }
+                }
+            }
+        }
+
+        for (page in listOf(native, promoted)) {
+            // when
+            val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+            val reRendered = flowOf(markdown).parse().renderMarkdown()
+
+            // then
+            markdown sameAsMarkdown """
+                |  |  |
+                | --- | --- |
+                | <span ref="1"></span>A | B |
+                | C | D |
+            """.trimIndent()
+            reRendered sameAs markdown
+        }
+    }
+
+    @Test
+    fun `should keep a modal dialog role inside running text`() = runTest {
+        // given - issue #165: a blocking modal is the first thing to act on,
+        // even where no block can go; a real one holds a button
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "p" {
+                    +"Text "
+                    "my-dialog"("role" to "dialog", "aria-modal" to "true") {
+                        +"Sure? "
+                        "button" { +"OK" }
+                    }
+                }
+                "table" {
+                    "tr" { "th" { +"H" } }
+                    "tr" {
+                        "td" {
+                            "my-dialog"("role" to "dialog", "aria-modal" to "true") {
+                                +"Sure? "
+                                "button" { +"OK" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown(refMode = RefMode.STRIP).renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+
+        // then - an empty marker, the content after it
+        assert("""<span role="dialog" aria-modal="true"></span>Sure?""" in markdown)
+        reRendered sameAs markdown
+    }
+
+    @Test
+    fun `should unwrap a non-modal dialog role inside running text`() = runTest {
+        // given - a non-modal role dialog is usually a hidden drawer
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "p" {
+                    +"Hi "
+                    "div"("role" to "dialog") { +"Menu" }
+                    +" end"
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs "Hi Menu end"
+    }
+
+    @Test
+    fun `should keep a row's ref on its own content and not on a later row`() = runTest {
+        // given - issue #165: a grid row holding a link, not a cell
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "div"("role" to "grid") {
+                    "div"("role" to "row", AccessibilityAnnotations.REF to "5") {
+                        "a"("href" to "/x") { +"Inbox" }
+                    }
+                    "div"("role" to "row") {
+                        "div"("role" to "cell") { +"A" }
+                        "div"("role" to "cell") { +"B" }
+                    }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then - the ref stays with the link, the later row's cells stay bare
+        // (no render-parse check: content directly in a row, outside any
+        // cell, does not round-trip with or without a ref)
+        assert("""[<span ref="5"></span>Inbox](/x)""" in markdown)
+        assert("| A | B |" in markdown)
+    }
+
+    @Test
+    fun `should keep the refs of a focusable separator an image and a row`() = runTest {
+        // given — issue #165: role promotion used to drop each of these refs
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "p" { +"a" }
+                "x-splitter"(
+                    "role" to "separator",
+                    "tabindex" to "0",
+                    "aria-valuenow" to "50",
+                    "aria-label" to "Resize",
+                    AccessibilityAnnotations.REF to "7",
+                ) { }
+                "p" {
+                    +"By "
+                    "x-avatar"(
+                        "role" to "img",
+                        "aria-label" to "Jane",
+                        "tabindex" to "0",
+                        AccessibilityAnnotations.REF to "8",
+                    ) { +"JD" }
+                }
+                "div"("role" to "table") {
+                    "x-row"("role" to "row", AccessibilityAnnotations.REF to "11") {
+                        "div"("role" to "cell", AccessibilityAnnotations.REF to "12") { +"A" }
+                    }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            a
+
+            <x-splitter role="separator" aria-valuenow="50" aria-label="Resize" ref="7"></x-splitter>
+
+            By <span ref="8">![Jane]()</span>
+
+            |  |
+            | --- |
+            | <span ref="11"></span><span ref="12">A</span> |
+        """.trimIndent()
+        reRendered sameAs markdown
+    }
+
+    @Test
+    fun `should drop named-anchor targets from the Markdown`() = runTest {
+        // given - issue #138: a raw `<a>` starting a line is a block-level tag
+        // to the Markdown renderer, so a kept anchor would split a list item,
+        // land as literal text inside a fence, or orphan its `</a>` around a
+        // block — the pipeline unwraps every one of these shapes instead
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "h2" {
+                    "a"("id" to "sec2") { }
+                    +"Section 2"
+                }
+                "pre" {
+                    "code" {
+                        "a"("id" to "L1") { }
+                        +"val x = 1\n"
+                        "a"("name" to "L2") { }
+                        +"val y = 2"
+                    }
+                }
+                "ul" {
+                    "li" {
+                        "a"("id" to "x") { }
+                        +"item"
+                    }
+                    "li" { +"two" }
+                }
+                "div" {
+                    +"Lead "
+                    "a"("id" to "card") { "h2" { +"Headline" } }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown(refMode = RefMode.STRIP).renderMarkdown()
+        val reRendered = flowOf(markdown).parse().renderMarkdown()
+
+        // then
+        markdown sameAsMarkdown """
+            ## Section 2
+            
+            ```
+            val x = 1
+            val y = 2
+            ```
+            - item
+            - two
+            
+            Lead
+            
+            ## Headline
         """.trimIndent()
         reRendered sameAs markdown
     }
@@ -1178,6 +1655,31 @@ class HtmlToMarkdownTest {
     }
 
     @Test
+    fun `should render an empty heading named by its title inside a link`() = runTest {
+        // given - the Bing logo (issue #177): `<a><h1 title>` with the picture
+        // a CSS background, so the title is the only name of both
+        val page = semanticEvents(tagged = true) {
+            "body" {
+                "a"("href" to "/home") {
+                    "h1"("title" to "Back to Bing search") { }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown(refMode = RefMode.STRIP).renderMarkdown()
+
+        // then
+        markdown sameAs """
+            <a href="/home">
+            
+            # Back to Bing search
+            
+            </a>
+        """.trimIndent()
+    }
+
+    @Test
     fun `should render the document a same-origin frame embeds`() = runTest {
         // given - a capture nests a same-origin frame's document inside its
         // <iframe> (there is no fallback markup in a captured stream); the
@@ -1316,6 +1818,166 @@ class HtmlToMarkdownTest {
             - <span ref="24">Berlin Südkreuz.</span>
         """.trimIndent()
         flowOf(markdown).parse().renderMarkdown() sameAs markdown
+    }
+
+    @Test
+    fun `should not split a word made of per-syllable controls`() = runTest {
+        // given — issue #141
+        val page = semanticEvents(tagged = true) {
+            "p" {
+                "span"("role" to "button", AccessibilityAnnotations.REF to "1", AccessibilityAnnotations.DISPLAY to "inline") { +"Hel" }
+                "span"("role" to "button", AccessibilityAnnotations.REF to "2", AccessibilityAnnotations.DISPLAY to "inline") { +"lo" }
+                +","
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown(refMode = RefMode.STRIP).renderMarkdown()
+
+        // then
+        markdown sameAs "Hello,"
+    }
+
+    @Test
+    fun `should keep the space of an empty bold element`() = runTest {
+        // given — issue #144
+        val page = semanticEvents(tagged = true) {
+            "p" { +"Hi"; "b" { +" " }; +"there" }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs "Hi there"
+    }
+
+    @Test
+    fun `should keep the space at the leading edge of bold wrapping an image`() = runTest {
+        // given — issue #144
+        val page = semanticEvents(tagged = true) {
+            "p" { +"Run"; "b" { +" "; "img"("src" to "x.png", "alt" to "x") { } } }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs "Run **![x](x.png)**"
+    }
+
+    @Test
+    fun `should keep the space at the leading edge of a link`() = runTest {
+        // given — issue #144
+        val page = semanticEvents(tagged = true) {
+            "p" { +"Menu"; "a"("href" to "/x") { +" Home" } }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs "Menu [Home](/x)"
+    }
+
+    @Test
+    fun `should keep the gap of an invisible element at the leading edge of a link`() = runTest {
+        // given — issue #144: the gap applyAccessibility writes for the hidden
+        // icon (#111) lands inside the link, at its leading edge
+        val page = semanticEvents(tagged = true) {
+            "p"(AccessibilityAnnotations.DISPLAY to "block") {
+                +"Menu"
+                "a"("href" to "/x", AccessibilityAnnotations.DISPLAY to "inline") {
+                    "span"(
+                        AccessibilityAnnotations.DISPLAY to "inline",
+                        AccessibilityAnnotations.VISIBILITY to "hidden"
+                    ) { +"icon" }
+                    +"Home"
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown(refMode = RefMode.STRIP).renderMarkdown()
+
+        // then
+        markdown sameAs "Menu [Home](/x)"
+    }
+
+    @Test
+    fun `should separate links displayed as blocks in a flex row`() = runTest {
+        // given — issue #169: a Markdown link renders inline whatever its CSS
+        // display, so the separator between the two must survive
+        val page = semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "flex") {
+                "a"("href" to "u", AccessibilityAnnotations.DISPLAY to "block") { +"Home" }
+                "a"("href" to "v", AccessibilityAnnotations.DISPLAY to "block") { +"About" }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs "[Home](u) [About](v)"
+    }
+
+    @Test
+    fun `should separate a kept ref-bearing div displayed as a block from the text before it`() = runTest {
+        // given — issue #169: the div survives as a raw inline tag for its ref
+        val page = semanticEvents(tagged = true) {
+            "p"(AccessibilityAnnotations.DISPLAY to "block") {
+                +"Pro"
+                "div"(AccessibilityAnnotations.REF to "5", AccessibilityAnnotations.DISPLAY to "block") { +"teams" }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs $$"""Pro <div ref="5">teams</div>"""
+    }
+
+    @Test
+    fun `should separate an element with the img role from the text before it`() = runTest {
+        // given — issue #169: the generic element becomes a Markdown image
+        val page = semanticEvents(tagged = true) {
+            "p"(AccessibilityAnnotations.DISPLAY to "block") {
+                +"Pro"
+                "div"(
+                    "role" to "img",
+                    "aria-label" to "logo",
+                    AccessibilityAnnotations.DISPLAY to "block"
+                ) { }
+                +"teams"
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs "Pro ![logo]() teams"
+    }
+
+    @Test
+    fun `should keep the space at the start of kept emphasis in a flex item`() = runTest {
+        // given — issue #169: the space is inside the <b>, after its opening tag
+        val page = semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "flex") {
+                "div"(AccessibilityAnnotations.DISPLAY to "block") { +"Pro" }
+                "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                    "b"(AccessibilityAnnotations.DISPLAY to "inline") { +" teams" }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs "Pro **teams**"
     }
 
     @Test

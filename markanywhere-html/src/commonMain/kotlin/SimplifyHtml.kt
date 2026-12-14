@@ -19,6 +19,7 @@ package com.xemantic.markanywhere.html
 import com.xemantic.markanywhere.SemanticEvent
 import com.xemantic.markanywhere.dump.AccessibilityAnnotations
 import com.xemantic.markanywhere.html.spec.asciiLowercase
+import com.xemantic.markanywhere.html.spec.isHtmlBlank
 import com.xemantic.markanywhere.transform.MatcherScope
 import com.xemantic.markanywhere.transform.transform
 import kotlinx.coroutines.flow.Flow
@@ -58,7 +59,8 @@ import kotlinx.coroutines.flow.onEach
  *   [DROPPED_TAGS]).
  * - **Keep the source, drop the fallbacks**: `iframe`, `video`, `audio`,
  *   `object`, `embed` survive as elements carrying what they embed (see
- *   [EMBEDDED_CONTENT_ATTRS]); their children are fallback content for a
+ *   [EMBEDDED_CONTENT_ATTRS], less a `data:` URI payload under
+ *   [SvgMode.RESOLVE]); their children are fallback content for a
  *   renderer we have no equivalent for and are discarded. The one exception
  *   is the **document a same-origin frame embeds**, which a capture nests
  *   inside its `iframe` / `object` as an `html` element: its body is content
@@ -96,8 +98,10 @@ import kotlinx.coroutines.flow.onEach
  *     placeholder, not a link (HTML §4.5.1), and is unwrapped unless the
  *     capture found it actionable (it carries a kept ref, and stays a link for
  *     [encodeActionableRefs] to fold the ref into) or a caller keep-attribute
- *     promotes it (kept as a tag, not a Markdown link). An empty `href=""`
- *     names the current document and stays a link.
+ *     promotes it (kept as a tag, not a Markdown link) — or, with
+ *     `keepFragmentTargets`, it is a named-anchor target (kept as a tag with
+ *     its `id`, `name` and `title`). An empty `href=""` names the current
+ *     document and stays a link.
  *   - `img` — `src`, `alt`, `title`, `id`
  *   - `code` — `class` (language hint), `id`
  *   - `ol` — `start`, `id`
@@ -110,7 +114,7 @@ import kotlinx.coroutines.flow.onEach
  *   `role="dialog"`/`"alertdialog"` → `dialog` when `aria-modal="true"`, else a
  *   `section` keeping the `role`, and the landmark / list / table-grid roles
  *   (see [ROLE_TO_TAG]) → their semantic tag. The role is the first token of
- *   the `role` token list ([explicitRole]). Promotion is gated to generic
+ *   the `role` token list a browser recognises ([explicitRole]). Promotion is gated to generic
  *   containers ([isGenericContainer]: the [UNWRAPPED_TAGS] and custom
  *   elements) so a `role` only upgrades an element that would otherwise be
  *   unwrapped and never overrides a native semantic tag (a `<form
@@ -118,7 +122,11 @@ import kotlinx.coroutines.flow.onEach
  *   exception — it deliberately strips an element's own semantics, so it
  *   applies to any element. The now-redundant `role` is dropped — except
  *   where it still tells more than the tag (an alert dialog, a non-modal
- *   dialog kept as a `section`).
+ *   dialog kept as a `section`). A role promoting to a block is promoted only
+ *   where Markdown can hold a block — not in running text (a paragraph, a
+ *   heading, inline formatting) and not on an element captured as an inline
+ *   box (see [BlockRoleContext]) — and a separator the capture found
+ *   actionable is a splitter widget, kept as a control rather than a `---`.
  * - **ARIA keep-set (every preserved element)**: on top of each element's own
  *   whitelist, the accessible name and actionable state survive — `aria-label`,
  *   `aria-expanded`, `aria-haspopup`, `aria-current`, `aria-checked`,
@@ -131,7 +139,7 @@ import kotlinx.coroutines.flow.onEach
  *   generic `div`/`span` or custom element kept for its actionable ref (a
  *   control the page built out of one — a checkbox, a star toggle, a
  *   `<sl-tab>`) keeps its `role`, the only thing saying what kind of control
- *   it is.
+ *   it is, and its value (`aria-valuenow` and the like) when it is a range.
  * - **Caller keep-set ([keepAttributes])**: a generic escape hatch for
  *   application-specific attributes the caller wants to survive simplification
  *   — e.g. a `golemId` correlation id mapping events back to their source DOM
@@ -197,36 +205,65 @@ import kotlinx.coroutines.flow.onEach
  *   its own attributes intact, for a consumer that renders graphics rather
  *   than reading them — minus a `script`, an `aria-hidden` part, and the
  *   capture's annotations, which obey the same rules as everywhere else.
+ *   It also decides a `data:` URI payload in the `src` / `poster` / `data`
+ *   of embedded content: dropped under [SvgMode.RESOLVE], kept under
+ *   [SvgMode.PRESERVE].
+ * @param keepFragmentTargets whether an `<a>` without `href` that is a
+ *   named-anchor target keeps its `id` / `name` (and `title`) as a tagged `a`
+ *   instead of being unwrapped like any other placeholder — so a `#sec2` link
+ *   in the output still finds `<a id="sec2">` (issue #138). **Meant for HTML
+ *   output only** (`simplifyHtml(keepFragmentTargets = true).renderHtml()`),
+ *   hence off by default and never set by [transformHtmlToMarkdown]: a
+ *   Markdown link carries no attributes, and the Markdown renderer emits a
+ *   raw `<a>` that starts a line as a block-level tag, so an anchor at the
+ *   start of a list item, a paragraph or a code line splits it apart (inside
+ *   a fence it even becomes literal text). A target is an anchor with a
+ *   non-blank `id` or `name` (fragment navigation resolves a `#name` against
+ *   an element's `id` and, for an `<a>` alone, its `name`) that is no script
+ *   hook — one carrying a `role`, a `tabindex` or an `on…` event handler is
+ *   a scripted control whose `id` is a hook for code, not a place to link
+ *   to, so it is unwrapped even here. Heuristic, not proof: whether any link
+ *   actually points at the anchor is only known once the whole document has
+ *   been read.
  */
 public fun Flow<SemanticEvent>.simplifyHtml(
     keepAttributes: Set<String> = emptySet(),
     svgMode: SvgMode = SvgMode.RESOLVE,
-): Flow<SemanticEvent> = simplifyHtmlElements(keepAttributes, svgMode)
+    keepFragmentTargets: Boolean = false,
+): Flow<SemanticEvent> = simplifyHtmlElements(keepAttributes, svgMode, keepFragmentTargets)
     .expressEmphasisInMarkdown()
 
 private fun Flow<SemanticEvent>.simplifyHtmlElements(
     keepAttributes: Set<String>,
     svgMode: SvgMode,
+    keepFragmentTargets: Boolean,
 ): Flow<SemanticEvent> = flow {
     // Each element's display, read ahead of the rules — which would see the
     // element showing an unmarked stream is a capture only if no earlier rule
     // claimed it — and so current for the element a rule is matching.
     val displays = CapturedDisplayReader()
+    // Likewise whether the element sits where a block role may promote it.
+    val blockContext = BlockRoleContext()
     emitAll(
         onEach {
             when (it) {
-                is Mark -> displays.open(it)
-                is Unmark -> displays.close()
+                is Mark -> blockContext.open(it, displays.open(it))
+                is Unmark -> {
+                    displays.close()
+                    blockContext.close()
+                }
                 is Text -> { /* no element */ }
             }
-        }.simplifyHtmlRules(keepAttributes, svgMode, displays)
+        }.simplifyHtmlRules(keepAttributes, svgMode, keepFragmentTargets, displays, blockContext)
     )
 }
 
 private fun Flow<SemanticEvent>.simplifyHtmlRules(
     keepAttributes: Set<String>,
     svgMode: SvgMode,
+    keepFragmentTargets: Boolean,
     displays: CapturedDisplayReader,
+    blockContext: BlockRoleContext,
 ): Flow<SemanticEvent> = transform {
 
     // A value that tells a reader nothing is never added — judged by
@@ -411,6 +448,10 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
             // Kept for a caller's attribute, like an unwrapped `<span>` is — as a
             // tag, since a Markdown link would claim a destination there is none.
             promotes(kept) -> tag("a", preserveAttrs(event, "title", "id")) { children() }
+            // A named-anchor target, kept only on the HTML consumer's request
+            // (see `keepFragmentTargets`) — as a tag, for the same reason.
+            keepFragmentTargets && event.isFragmentTarget() ->
+                tag("a", preserveAttrs(event, "title", "id", "name")) { children() }
             // Otherwise it is no link at all (tag lists, scripting hooks): only
             // its content survives.
             else -> children()
@@ -480,12 +521,12 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
     }
 
     // `role="heading"` + `aria-level` → `h1`–`h6` (see [ariaHeadingLevel]).
-    match({ isGenericContainer() && explicitRole() == "heading" }) { event ->
+    match({ isGenericContainer() && explicitRole() == "heading" && blockContext.promotes }) { event ->
         preserve("h${event.ariaHeadingLevel()}", preserveAttrs(event, "id")) { children() }
     }
 
     // `role="img"` → image; its accessible name becomes the alt text.
-    match({ isGenericContainer() && explicitRole() == "img" }) { event ->
+    match({ isImageRole() }) { event ->
         val attrs = preserveAttrs(event, "id").toMutableMap()
         // accname: `aria-label` (step 2C), else the tooltip `title` (step 2I)
         (event["aria-label"] ?: event["title"])?.let { attrs["alt"] = it }
@@ -499,9 +540,21 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
     // capture sees as laid out. Without the claim it is a labelled region. The
     // `role` survives wherever it tells more than the tag: an alert dialog, or
     // a dialog that is a `<section>`.
-    match({ isGenericContainer() && explicitRole() in DIALOG_ROLES }) { event ->
+    //
+    // In running text, where no block can go, a modal one is still marked —
+    // by an empty `span` carrying the role and `aria-modal` before its
+    // content, since a blocking modal is the first thing an agent must act on
+    // and a raw `span` cannot wrap the button it nearly always holds. A
+    // non-modal one there (usually a hidden drawer) is unwrapped.
+    match({
+        isGenericContainer() && explicitRole() in DIALOG_ROLES &&
+                (blockContext.promotes || isModal())
+    }) { event ->
         val role = event.explicitRole()!!
-        if (event["aria-modal"]?.lowercase() == "true") {
+        if (!blockContext.promotes) {
+            preserve("span", mapOf("role" to role) + preserveAttrs(event, "id")) { /* a marker */ }
+            children()
+        } else if (event.isModal()) {
             val attrs = if (role == "alertdialog") {
                 mapOf("role" to role) + preserveAttrs(event, "id")
             } else preserveAttrs(event, "id")
@@ -529,14 +582,22 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
         preserve("dialog", if (shown) DIALOG_SHOWN + attrs else attrs) { children() }
     }
 
-    // `role="separator"` → thematic break (void).
-    match({ isGenericContainer() && explicitRole() == "separator" }) { event ->
+    // `role="separator"` → thematic break (void). A focusable one — the
+    // capture found it actionable — is a splitter widget instead (ARIA): it
+    // stays a control, carrying its ref, name and value, which a `---` cannot.
+    match({
+        isGenericContainer() && explicitRole() == "separator" && blockContext.promotes &&
+                AccessibilityAnnotations.REF !in extraKept(this)
+    }) { event ->
         preserve("hr", preserveAttrs(event, "id")) { /* void */ }
     }
 
     // Remaining promotable roles are straight renames to the semantic tag,
     // keeping `id` (+ ARIA name/state via preserveAttrs); children flow through.
-    match({ isGenericContainer() && explicitRole() in ROLE_TO_TAG }) { event ->
+    match({
+        isGenericContainer() && explicitRole() in ROLE_TO_TAG &&
+                (explicitRole() in INLINE_ROLES || blockContext.promotes)
+    }) { event ->
         val target = ROLE_TO_TAG.getValue(event.explicitRole()!!)
         preserve(target, preserveAttrs(event, "id")) { children() }
     }
@@ -557,7 +618,7 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
         // `role` and `aria-label`, so without them the agent reads an empty
         // `<div ref="…">` it cannot tell from any other.
         else if (AccessibilityAnnotations.REF in kept) {
-            preserve(event.name, preserveAttrs(event, "role")) { children() }
+            preserve(event.name, preserveAttrs(event, "role", *ARIA_VALUE)) { children() }
         }
         else preserve(event.name, kept) { children() }
     }
@@ -603,7 +664,14 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
     // discarded as before.
     match({ name in EMBEDDED_CONTENT_ATTRS }) { event ->
         val allowed = EMBEDDED_CONTENT_ATTRS.getValue(event.name)
-        preserve(event.name, preserveAttrs(event, *allowed)) {
+        val attributes = preserveAttrs(event, *allowed).let { attributes ->
+            // A `data:` poster, object or frame source is kilobytes of base64
+            // a model cannot use — dropped as resolveLazyImages drops a
+            // `data:` image, and kept for a reader under SvgMode.PRESERVE.
+            if (svgMode == SvgMode.PRESERVE) attributes
+            else attributes.filter { (name, value) -> name !in EMBEDDED_URL_ATTRS || !value.isDataUrl() }
+        }
+        preserve(event.name, attributes) {
             if (event.name in FRAME_TAGS) children(mode = "frame")
         }
     }
@@ -749,6 +817,94 @@ private val ROLE_TO_TAG = mapOf(
 // Roles a generic container promotes to a `<dialog>` (modal) or a `<section>`.
 private val DIALOG_ROLES = setOf("dialog", "alertdialog")
 
+// Whether this dialog claims to block the page.
+private fun SemanticEvent.Mark.isModal(): Boolean = this["aria-modal"]?.lowercase() == "true"
+
+// Roles a generic container promotes to Markdown inline content, which may sit
+// anywhere text does.
+private val INLINE_ROLES = setOf("img", "code")
+
+// Roles a generic container promotes to a block (see [BlockRoleContext]).
+private val BLOCK_ROLES =
+    ROLE_TO_TAG.keys + DIALOG_ROLES + setOf("heading", "separator") - INLINE_ROLES
+
+// Promoted roles whose own content is running text: a block role inside one
+// is not promoted either. A cell counts, as a GFM cell holds one line.
+private val RUNNING_TEXT_ROLES = setOf(
+    "heading", "paragraph", "code", "cell", "gridcell", "columnheader", "rowheader",
+)
+
+// Block roles holding running text rather than other blocks — the only ones
+// an inline-level box keeps on a line of text. A container role on an inline
+// box is block-in-inline layout (an unstyled custom element computes `inline`
+// whatever it holds), and one on `inline-flex` / `inline-grid` /
+// `inline-table` lays out its items as blocks, so it is promoted either way.
+private val LEAF_BLOCK_ROLES = setOf("heading", "paragraph", "separator")
+
+// Elements whose content is running text that Markdown cannot break with a
+// block: a paragraph, a heading, preformatted or inline code, a table cell (a
+// GFM cell holds one line). Not inline formatting: a raw `<b>` wrapping a
+// block is opened as a block, so a block role inside one is promoted as a
+// native `<ul>` or `<h2>` there is kept.
+private val RUNNING_TEXT_TAGS = setOf(
+    "p", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "code", "td", "th", "caption",
+)
+
+/**
+ * Whether a generic element's block role ([BLOCK_ROLES]) is promoted to a
+ * block — fed every element ahead of the decision, like
+ * [CapturedDisplayReader]. A block in running text is no fixpoint: promoted,
+ * `<p>Hello <span role="heading">World</span> end</p>` renders as
+ * `Hello\n## World\n\nend`, which the next parse reads as three blocks (and
+ * a cell there as a stray `|`). So a block role is promoted only outside
+ * running text ([RUNNING_TEXT_TAGS], a role promoted to one —
+ * [RUNNING_TEXT_ROLES] — or a leaf role left unpromoted), and a role holding
+ * text ([LEAF_BLOCK_ROLES]) not on an element the capture laid out on a line
+ * of text, an `inline` or `inline-block` box. Not promoted, the element is the
+ * generic container it otherwise is.
+ *
+ * [simplifyHtml] promotes by it, and `separateUnwrappedBlocks` asks it which
+ * elements will come out as blocks, so the two cannot disagree.
+ */
+internal class BlockRoleContext {
+
+    // per open element, whether its children sit in running text
+    private val runningText = ArrayDeque<Boolean>()
+
+    /** Whether the element most recently opened may promote a block role. */
+    var promotes: Boolean = true
+        private set
+
+    /**
+     * Opens [mark], laid out as [display], returning whether it is a generic
+     * element whose block role is promoted to a block.
+     */
+    fun open(mark: SemanticEvent.Mark, display: CapturedDisplay): Boolean {
+        val inRunningText = runningText.lastOrNull() ?: false
+        val role = if (mark.isGenericContainer()) mark.explicitRole() else null
+        val blockRole = role in BLOCK_ROLES
+        val box = (display as? CapturedDisplay.Known)?.value
+        val onTextLine = box == "inline" || box == "inline-block"
+        promotes = !inRunningText && !(onTextLine && role in LEAF_BLOCK_ROLES)
+        val promoted = role != null && (!blockRole || promotes)
+        runningText.addLast(
+            inRunningText || mark.name in RUNNING_TEXT_TAGS ||
+                    (blockRole && !promotes) || (promoted && role in RUNNING_TEXT_ROLES)
+        )
+        return blockRole && promotes
+    }
+
+    /** Closes the element most recently opened. */
+    fun close() {
+        runningText.removeLastOrNull()
+    }
+
+}
+
+// The value of a range widget built on a generic element (a slider, a
+// splitter, a progress bar): its state, like `aria-checked` is a checkbox's.
+private val ARIA_VALUE = arrayOf("aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-valuetext")
+
 // Every `<dialog>` this operator emits is on screen, so it carries `open`.
 private val DIALOG_SHOWN = mapOf("open" to "")
 
@@ -763,8 +919,15 @@ private val UNWRAPPED_TAGS = setOf(
  * `md-list`, whose host carries its semantics only as a `role`), which the
  * catch-all unwraps. A native semantic tag is never overridden.
  */
-private fun SemanticEvent.Mark.isGenericContainer(): Boolean =
+internal fun SemanticEvent.Mark.isGenericContainer(): Boolean =
     name in UNWRAPPED_TAGS || name.isCustomElementName()
+
+/**
+ * Whether this is a generic element with the `img` role, which [simplifyHtml]
+ * turns into an image named after it, dropping its children.
+ */
+internal fun SemanticEvent.Mark.isImageRole(): Boolean =
+    isGenericContainer() && explicitRole() == "img"
 
 // The shape of a valid custom element name (HTML §4.13.2): a lowercase ASCII
 // letter first and a hyphen somewhere, minus the SVG / MathML names of that
@@ -850,6 +1013,21 @@ internal fun Map<String, String>.carriesContentAttribute(): Boolean =
  */
 internal fun SemanticEvent.Mark.isHyperlink(): Boolean = "href" in attributes
 
+/**
+ * Whether this placeholder `<a>` is a named-anchor target: fragment navigation
+ * resolves a `#name` against an element's `id` and, for an `<a>` alone, its
+ * `name` (HTML "find a potential indicated element"), so a non-blank one of
+ * either makes it a place a link can point at (issue #138). An anchor carrying
+ * a `role`, a `tabindex` or an `on…` event handler is a scripted control whose
+ * `id` is a hook for code (Bing's `<a id="sw_clx" role="button" tabindex="0">`),
+ * not a target.
+ */
+private fun SemanticEvent.Mark.isFragmentTarget(): Boolean {
+    if ("role" in attributes || "tabindex" in attributes) return false
+    if (attributes.keys.any { it.startsWith("on", ignoreCase = true) }) return false
+    return this["id"]?.isHtmlBlank() == false || this["name"]?.isHtmlBlank() == false
+}
+
 // The short LLM-facing name of [AccessibilityAnnotations.REDACTED] on a form
 // control whose secret value the capture left out (`filled` / `empty`).
 private const val REDACTED_ATTRIBUTE = "redacted"
@@ -869,6 +1047,10 @@ private val EMBEDDED_CONTENT_ATTRS: Map<String, Array<String>> = mapOf(
     "object" to arrayOf("id", "data", "type", "name", "title"),
     "embed" to arrayOf("id", "src", "type", "title"),
 )
+
+// The attributes of [EMBEDDED_CONTENT_ATTRS] holding a URL (a `title` reading
+// "Data: …" is no `data:` URI).
+private val EMBEDDED_URL_ATTRS = setOf("src", "poster", "data")
 
 private val FORM_ELEMENT_ATTRS: Map<String, Array<String>> = mapOf(
     "form" to arrayOf("id", "action", "method", "enctype", "name", "target"),

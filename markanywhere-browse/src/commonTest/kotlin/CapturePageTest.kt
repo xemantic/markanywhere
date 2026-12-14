@@ -21,18 +21,18 @@ import com.xemantic.markanywhere.SemanticEvent
 import com.xemantic.markanywhere.dump.AccessibilityAnnotations.CAPTURE
 import com.xemantic.markanywhere.dump.AccessibilityAnnotations.DISPLAY
 import com.xemantic.markanywhere.dump.AccessibilityAnnotations.REDACTED
+import com.xemantic.markanywhere.dump.AccessibilityAnnotations.SCROLLABLE
 import com.xemantic.markanywhere.dump.AccessibilityAnnotations.VISIBILITY
 import com.xemantic.markanywhere.flow.SemanticEventScope
 import com.xemantic.markanywhere.flow.semanticEvents
 import com.xemantic.markanywhere.test.sameAs
 import dev.kdriver.cdp.domain.Accessibility
+import dev.kdriver.cdp.domain.CSS
 import dev.kdriver.cdp.domain.DOMSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 
@@ -300,6 +300,70 @@ class CapturePageTest {
     }
 
     /**
+     * The content Blink skipped laying out though find-in-page reveals it —
+     * of a laid-out element hidden until found or closed `<details>` — is
+     * named by its first element (past the `<summary>` a `<details>` shows),
+     * for Blink to lay it out before the snapshot is retaken. Issue #179.
+     */
+    @Test
+    fun `should name one element of each run of findable content Blink did not lay out`() {
+        // given
+        val page = NamedNodes(
+            Node("DIV", parent = 1, attributes = mapOf("hidden" to "UNTIL-FOUND")),
+            Node("P", parent = 2, laidOut = false),
+            Node("P", parent = 2, laidOut = false),
+            Node("DETAILS", parent = 1),
+            Node("SUMMARY", parent = 5, display = "list-item"),
+            Node("DIV", parent = 5, laidOut = false),
+            Node("DETAILS", parent = 7, laidOut = false),
+            Node("P", parent = 8, laidOut = false),
+        )
+
+        // when - by backend node id, the node index + 1
+        val content = SnapshotDom(page.snapshot()).findableContentOutsideLayout()
+
+        // then - the nested details waits for its own root to be laid out
+        assert(content == listOf(4, 8))
+    }
+
+    /**
+     * Content that is laid out already, or was forced and still is not (a
+     * `display:none` element), is not named; nor is the content of a root
+     * that is not laid out itself — below a `display:none` or an author
+     * `content-visibility: hidden`, which find-in-page skips too — nor what
+     * the hidden state, an open `<details>` or a plain author
+     * `content-visibility: hidden` keeps out of the layout.
+     */
+    @Test
+    fun `should not name findable content laid out or hidden for good`() {
+        // given
+        val page = NamedNodes(
+            Node("DIV", parent = 1, attributes = mapOf("hidden" to "until-found")),
+            Node("P", parent = 2),
+            Node("DETAILS", parent = 1),
+            Node("SUMMARY", parent = 4, display = "list-item"),
+            Node("P", parent = 4, laidOut = false),
+            Node("DIV", parent = 1, laidOut = false),
+            Node("DIV", parent = 7, laidOut = false, attributes = mapOf("hidden" to "until-found")),
+            Node("P", parent = 8, laidOut = false),
+            Node("DIV", parent = 1, attributes = mapOf("hidden" to "")),
+            Node("P", parent = 10, laidOut = false),
+            Node("DETAILS", parent = 1, attributes = mapOf("open" to "")),
+            Node("P", parent = 12, laidOut = false),
+            Node("DIV", parent = 1, attributes = mapOf("style" to "content-visibility: hidden")),
+            Node("P", parent = 14, laidOut = false),
+            Node("DETAILS", parent = 1),
+            Node("#text", parent = 16, text = "text alone"),
+        )
+
+        // when - the details' paragraph forced in an earlier round
+        val content = SnapshotDom(page.snapshot()).findableContentOutsideLayout(forced = setOf(7))
+
+        // then
+        assert(content.isEmpty())
+    }
+
+    /**
      * The parts of an `<svg>` are not CSS boxes, so the capture leaves the
      * display of a laid-out part out — until a `<foreignObject>`, whose
      * children are HTML laid out by CSS again. A part laying out nothing is
@@ -339,6 +403,34 @@ class CapturePageTest {
                 }
                 "div"(DISPLAY to "none") { +"unrendered" }
             }
+        }
+    }
+
+    /**
+     * A scroll container a user can scroll is focusable in a browser, yet
+     * Blink's accessibility tree does not report it focusable, so it gets no
+     * ref — the capture records it by the rule the JS walker shares.
+     */
+    @Test
+    fun `should mark a scroll container a user can scroll`() = runTest {
+        // given
+        val page = NamedNodes(
+            Node(
+                "UL", parent = 1, attributes = mapOf("role" to "presentation"),
+                overflow = "auto", scrollSize = 100 to 90, clientSize = 100 to 30,
+            ),
+            Node("UL", parent = 1, overflow = "hidden", scrollSize = 100 to 90, clientSize = 100 to 30),
+            Node("UL", parent = 1, overflow = "scroll", scrollSize = 100 to 30, clientSize = 100 to 30),
+        )
+
+        // when
+        val events = page.capture(axNames = emptyMap())
+
+        // then
+        events sameAs page.expected {
+            "ul"("role" to "presentation", DISPLAY to "block", SCROLLABLE to "true") { }
+            "ul"(DISPLAY to "block") { }
+            "ul"(DISPLAY to "block") { }
         }
     }
 
@@ -1360,30 +1452,27 @@ class CapturePageTest {
     }
 
     /**
-     * The page answers the text-security lookup with a string; anything else —
-     * `undefined` from a page that overrides `getComputedStyle` or
-     * `getPropertyValue`, a number, an object — leaves the masking unknown,
-     * and the capture fails closed.
+     * Blink reports the computed style of a control that is not laid out as a
+     * property list; a list without `-webkit-text-security` leaves the masking
+     * unknown, and the capture fails closed.
      */
     @Test
-    fun `should judge any answer but a string to the masking lookup as masked`() = runTest {
+    fun `should judge a computed style without text security as masked`() = runTest {
         // given
-        val answers = listOf(
-            JsonPrimitive("disc"),
-            JsonPrimitive("none"),
-            JsonPrimitive(""),
-            JsonNull,
-            null,
-            JsonPrimitive(42),
-            JsonPrimitive(false),
-            JsonObject(emptyMap()),
+        fun style(vararg properties: Pair<String, String>) =
+            properties.map { (name, value) -> CSS.CSSComputedStyleProperty(name, value) }
+        val styles = listOf(
+            style("display" to "none", "-webkit-text-security" to "disc"),
+            style("display" to "none", "-webkit-text-security" to "none"),
+            style("display" to "none"),
+            style(),
         )
 
         // when
-        val verdicts = answers.map(::isMaskingAnswer)
+        val verdicts = styles.map(::isMaskingComputedStyle)
 
         // then
-        assert(verdicts == listOf(true, false, false, true, true, true, true, true))
+        assert(verdicts == listOf(true, false, true, true))
     }
 
     /**
@@ -1736,6 +1825,10 @@ class CapturePageTest {
         }
     }
 
+    // a DOM rect of the [size] (width to height) at the origin, as the snapshot reports one
+    private fun Pair<Int, Int>?.toRect(): List<Double> =
+        listOf(0.0, 0.0, (this?.first ?: 0).toDouble(), (this?.second ?: 0).toDouble())
+
     /**
      * One node of a [NamedNodes] page, below its implicit `<html><body>`
      * (indexes 0 and 1): [parent] is a node index.
@@ -1752,6 +1845,9 @@ class CapturePageTest {
         val masked: Boolean = false,
         val selected: Boolean = false,
         val textSecurityReported: Boolean = true,
+        val overflow: String? = null,
+        val scrollSize: Pair<Int, Int>? = null,
+        val clientSize: Pair<Int, Int>? = null,
     )
 
     /**
@@ -1851,9 +1947,13 @@ class CapturePageTest {
                             listOfNotNull(
                                 node.display,
                                 node.visibility,
-                                if (!node.textSecurityReported) null else if (node.masked) "disc" else "none"
+                                if (!node.textSecurityReported) null else if (node.masked) "disc" else "none",
+                                node.overflow,
+                                node.overflow,
                             ).map(::string)
                         },
+                        layoutScrollRects = laidOut.map { nodes[it].scrollSize.toRect() },
+                        layoutClientRects = laidOut.map { nodes[it].clientSize.toRect() },
                     ),
                 ),
                 strings = strings,
@@ -1883,6 +1983,8 @@ class CapturePageTest {
         optionSelected: DOMSnapshot.RareBooleanData? = null,
         layoutNodeIndex: List<Int> = emptyList(),
         layoutStyles: List<List<Int>> = emptyList(),
+        layoutScrollRects: List<List<Double>>? = null,
+        layoutClientRects: List<List<Double>>? = null,
     ) = DOMSnapshot.DocumentSnapshot(
         documentURL = -1,
         title = -1,
@@ -1911,6 +2013,8 @@ class CapturePageTest {
             bounds = emptyList(),
             text = emptyList(),
             stackingContexts = DOMSnapshot.RareBooleanData(index = emptyList()),
+            scrollRects = layoutScrollRects,
+            clientRects = layoutClientRects,
         ),
         textBoxes = DOMSnapshot.TextBoxSnapshot(
             layoutIndex = emptyList(),

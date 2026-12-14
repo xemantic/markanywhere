@@ -1,0 +1,17 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-render>
+final val com.xemantic.markanywhere.render/MARKDOWN_BLOCK_CONTENT_TAGS // com.xemantic.markanywhere.render/MARKDOWN_BLOCK_CONTENT_TAGS|{}MARKDOWN_BLOCK_CONTENT_TAGS[0]
+    final fun <get-MARKDOWN_BLOCK_CONTENT_TAGS>(): kotlin.collections/Set<kotlin/String> // com.xemantic.markanywhere.render/MARKDOWN_BLOCK_CONTENT_TAGS.<get-MARKDOWN_BLOCK_CONTENT_TAGS>|<get-MARKDOWN_BLOCK_CONTENT_TAGS>(){}[0]
+final val com.xemantic.markanywhere.render/MARKDOWN_NATIVE_MARK_NAMES // com.xemantic.markanywhere.render/MARKDOWN_NATIVE_MARK_NAMES|{}MARKDOWN_NATIVE_MARK_NAMES[0]
+    final fun <get-MARKDOWN_NATIVE_MARK_NAMES>(): kotlin.collections/Set<kotlin/String> // com.xemantic.markanywhere.render/MARKDOWN_NATIVE_MARK_NAMES.<get-MARKDOWN_NATIVE_MARK_NAMES>|<get-MARKDOWN_NATIVE_MARK_NAMES>(){}[0]
+
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.render/asHtml(): kotlinx.coroutines.flow/Flow<kotlin/String> // com.xemantic.markanywhere.render/asHtml|asHtml@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.render/asMarkdown(): kotlinx.coroutines.flow/Flow<kotlin/String> // com.xemantic.markanywhere.render/asMarkdown|asMarkdown@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final suspend fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.render/renderHtml(): kotlin/String // com.xemantic.markanywhere.render/renderHtml|renderHtml@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final suspend fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.render/renderMarkdown(): kotlin/String // com.xemantic.markanywhere.render/renderMarkdown|renderMarkdown@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]

@@ -1,0 +1,15 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-parse>
+final class com.xemantic.markanywhere.parse/DefaultMarkanywhereParser { // com.xemantic.markanywhere.parse/DefaultMarkanywhereParser|null[0]
+    constructor <init>() // com.xemantic.markanywhere.parse/DefaultMarkanywhereParser.<init>|<init>(){}[0]
+
+    final fun parse(kotlinx.coroutines.flow/Flow<kotlin/String>): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.parse/DefaultMarkanywhereParser.parse|parse(kotlinx.coroutines.flow.Flow<kotlin.String>){}[0]
+}
+
+final fun (kotlinx.coroutines.flow/Flow<kotlin/String>).com.xemantic.markanywhere.parse/parse(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.parse/parse|parse@kotlinx.coroutines.flow.Flow<kotlin.String>(){}[0]
