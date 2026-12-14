@@ -220,11 +220,18 @@ import kotlinx.coroutines.flow.onEach
  *   a fence it even becomes literal text). A target is an anchor with a
  *   non-blank `id` or `name` (fragment navigation resolves a `#name` against
  *   an element's `id` and, for an `<a>` alone, its `name`) that is no script
- *   hook — one carrying a `role`, a `tabindex` or an `on…` event handler is
- *   a scripted control whose `id` is a hook for code, not a place to link
- *   to, so it is unwrapped even here. Heuristic, not proof: whether any link
- *   actually points at the anchor is only known once the whole document has
- *   been read.
+ *   hook — one the capture found actionable (other than by a negative
+ *   `tabindex` alone), or carrying an ARIA role, a
+ *   `tabindex` that puts it in the tab order or an event handler attribute,
+ *   is a scripted control whose `id` is a hook for code, not a place to link
+ *   to, so it is unwrapped even here (a skip-link target's `tabindex="-1"`
+ *   does not count). An `<a>` kept for another reason (a hyperlink, a kept
+ *   ref or keep-attribute) keeps its `name` too. Heuristic, not proof:
+ *   whether any link actually points at the anchor is only known once the
+ *   whole document has been read. **Scope**: only `<a>` elements are
+ *   rescued — an `id` on an element that is unwrapped anyway (a footnote
+ *   `<span id="fn1">`, a section `<div id="intro">`) is still dropped with
+ *   its tag, here as without the flag.
  */
 public fun Flow<SemanticEvent>.simplifyHtml(
     keepAttributes: Set<String> = emptySet(),
@@ -435,19 +442,25 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
 
     // --- tags with custom attribute whitelists (explicit per-tag) -------
 
+    // An `<a>`'s `name` is a fragment target like its `id` (see
+    // `keepFragmentTargets`), but kept only on request, whichever rule keeps
+    // the anchor: by default the Markdown renderer would carry it along on
+    // every raw `<a>` it emits (a block-wrapping link, a promoted placeholder).
+    val anchorName = if (keepFragmentTargets) arrayOf("name") else emptyArray()
+
     match("a") { event ->
         val kept = extraKept(event)
         when {
             event.isHyperlink() ->
-                preserve("a", preserveAttrs(event, "href", "title", "id")) { children() }
+                preserve("a", preserveAttrs(event, "href", "title", "id", *anchorName)) { children() }
             // A placeholder `<a>` (no `href`) the capture found actionable — a
             // scripted control: it stays a link, so the ref is folded into its
             // destination (`[more](ref:5:)`) and the reader can still act on it.
             AccessibilityAnnotations.REF in kept ->
-                preserve("a", preserveAttrs(event, "title", "id")) { children() }
+                preserve("a", preserveAttrs(event, "title", "id", *anchorName)) { children() }
             // Kept for a caller's attribute, like an unwrapped `<span>` is — as a
             // tag, since a Markdown link would claim a destination there is none.
-            promotes(kept) -> tag("a", preserveAttrs(event, "title", "id")) { children() }
+            promotes(kept) -> tag("a", preserveAttrs(event, "title", "id", *anchorName)) { children() }
             // A named-anchor target, kept only on the HTML consumer's request
             // (see `keepFragmentTargets`) — as a tag, for the same reason.
             keepFragmentTargets && event.isFragmentTarget() ->
@@ -1017,16 +1030,69 @@ internal fun SemanticEvent.Mark.isHyperlink(): Boolean = "href" in attributes
  * Whether this placeholder `<a>` is a named-anchor target: fragment navigation
  * resolves a `#name` against an element's `id` and, for an `<a>` alone, its
  * `name` (HTML "find a potential indicated element"), so a non-blank one of
- * either makes it a place a link can point at (issue #138). An anchor carrying
- * a `role`, a `tabindex` or an `on…` event handler is a scripted control whose
- * `id` is a hook for code (Bing's `<a id="sw_clx" role="button" tabindex="0">`),
- * not a target.
+ * either makes it a place a link can point at (issue #138).
+ *
+ * A scripted control's `id` is a hook for code (Bing's
+ * `<a id="sw_clx" role="button" tabindex="0">`), not a target, so an anchor is
+ * none when any of these gives it away (issue #196):
+ * - the capture's actionable verdict ([AccessibilityAnnotations.REF]), read
+ *   even when the caller did not keep the ref, since it is a fact about the
+ *   element. The capture gives a ref to whatever Blink reports focusable or
+ *   gives an actionable role, so a ref mostly repeats a signal below — but not
+ *   always: an editing host (`contenteditable`) is focusable with none of
+ *   them, as may be whatever else Blink makes focusable. A ref that a negative
+ *   `tabindex` alone explains does not count, though: Blink reports
+ *   `tabindex="-1"` focusable, so every captured skip-link target carries one;
+ * - an ARIA role ([explicitRole]): a role on a placeholder anchor exists only to
+ *   expose it as a widget. Any recognised role counts, `presentation` / `none`
+ *   included (nothing about a plain target needs one), while a token the
+ *   browser skips as unknown is no role at all;
+ * - a `tabindex` that puts it in the tab order ([isTabbableByTabindex]) — not
+ *   a negative one, the skip-link idiom `<a id="main-content" tabindex="-1">`
+ *   whose whole point is to be a fragment target focus can move to;
+ * - an event handler content attribute ([EVENT_HANDLER_ATTRIBUTES]).
  */
 private fun SemanticEvent.Mark.isFragmentTarget(): Boolean {
-    if ("role" in attributes || "tabindex" in attributes) return false
-    if (attributes.keys.any { it.startsWith("on", ignoreCase = true) }) return false
+    if (AccessibilityAnnotations.REF in attributes && !hasNegativeTabindex()) return false
+    if (explicitRole() != null || isTabbableByTabindex()) return false
+    if (attributes.keys.any { it.asciiLowercase() in EVENT_HANDLER_ATTRIBUTES }) return false
     return this["id"]?.isHtmlBlank() == false || this["name"]?.isHtmlBlank() == false
 }
+
+/**
+ * The event handler content attributes of HTML (`GlobalEventHandlers`,
+ * `WindowEventHandlers`, `DocumentAndElementEventHandlers`), plus the pointer,
+ * touch, animation and transition handlers browsers also accept as attributes.
+ * A list rather than an `on…` prefix test, which also matches attributes that
+ * handle nothing (`only`, `onboarding-step`); a handler missing here only lets
+ * a scripted anchor through as a target, never drops a real one.
+ */
+private val EVENT_HANDLER_ATTRIBUTES: Set<String> = listOf(
+    "abort", "afterprint", "animationcancel", "animationend", "animationiteration",
+    "animationstart", "auxclick", "beforecopy", "beforecut", "beforeinput",
+    "beforematch", "beforepaste", "beforeprint", "beforetoggle", "beforeunload",
+    "blur", "cancel", "canplay", "canplaythrough", "change", "click", "close",
+    "contextlost", "contextmenu", "contextrestored", "copy", "cuechange", "cut",
+    "dblclick", "drag", "dragend", "dragenter", "dragleave", "dragover",
+    "dragstart", "drop", "durationchange", "emptied", "ended", "error", "focus",
+    "focusin", "focusout", "formdata", "gotpointercapture", "hashchange",
+    "input", "invalid", "keydown", "keypress", "keyup", "languagechange", "load",
+    "loadeddata", "loadedmetadata", "loadstart", "lostpointercapture", "message",
+    "messageerror", "mousedown", "mouseenter", "mouseleave", "mousemove",
+    "mouseout", "mouseover", "mouseup", "mousewheel", "offline", "online",
+    "pagehide", "pagereveal", "pageshow", "pageswap", "paste", "pause", "play",
+    "playing", "pointercancel", "pointerdown", "pointerenter", "pointerleave",
+    "pointermove", "pointerout", "pointerover", "pointerrawupdate", "pointerup",
+    "popstate", "progress", "ratechange", "rejectionhandled", "reset", "resize",
+    "scroll", "scrollend", "search", "securitypolicyviolation", "seeked",
+    "seeking", "select", "selectionchange", "selectstart", "slotchange",
+    "stalled", "storage", "submit", "suspend", "timeupdate", "toggle",
+    "touchcancel", "touchend", "touchmove", "touchstart", "transitioncancel",
+    "transitionend", "transitionrun", "transitionstart", "unhandledrejection",
+    "unload", "volumechange", "waiting", "webkitanimationend",
+    "webkitanimationiteration", "webkitanimationstart", "webkittransitionend",
+    "wheel",
+).mapTo(HashSet()) { "on$it" }
 
 // The short LLM-facing name of [AccessibilityAnnotations.REDACTED] on a form
 // control whose secret value the capture left out (`filled` / `empty`).
