@@ -240,10 +240,10 @@ internal suspend fun captureEvents(
         documents = { index -> documents[index] },
         axIndex = buildMap {
             axNodes.forEach { node ->
-                node.backendDOMNodeId?.let {
-                    @OptIn(ExperimentalStdlibApi::class)
-                    getOrPutIfMissing(it) { node }
-                }
+                val id = node.backendDOMNodeId ?: return@forEach
+                // first wins, the stored value itself is not needed
+                @OptIn(ExperimentalStdlibApi::class)
+                val _ = getOrPutIfMissing(id) { node }
             }
         },
         refAttribute = refAttribute,

@@ -1,0 +1,22 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-html-spec>
+final val com.xemantic.markanywhere.html.spec/HTML_RAW_TEXT_ELEMENTS // com.xemantic.markanywhere.html.spec/HTML_RAW_TEXT_ELEMENTS|{}HTML_RAW_TEXT_ELEMENTS[0]
+    final fun <get-HTML_RAW_TEXT_ELEMENTS>(): kotlin.collections/Set<kotlin/String> // com.xemantic.markanywhere.html.spec/HTML_RAW_TEXT_ELEMENTS.<get-HTML_RAW_TEXT_ELEMENTS>|<get-HTML_RAW_TEXT_ELEMENTS>(){}[0]
+final val com.xemantic.markanywhere.html.spec/HTML_VOID_ELEMENTS // com.xemantic.markanywhere.html.spec/HTML_VOID_ELEMENTS|{}HTML_VOID_ELEMENTS[0]
+    final fun <get-HTML_VOID_ELEMENTS>(): kotlin.collections/Set<kotlin/String> // com.xemantic.markanywhere.html.spec/HTML_VOID_ELEMENTS.<get-HTML_VOID_ELEMENTS>|<get-HTML_VOID_ELEMENTS>(){}[0]
+final val com.xemantic.markanywhere.html.spec/classList // com.xemantic.markanywhere.html.spec/classList|@com.xemantic.markanywhere.SemanticEvent.Mark{}classList[0]
+    final fun (com.xemantic.markanywhere/SemanticEvent.Mark).<get-classList>(): kotlin.collections/List<kotlin/String> // com.xemantic.markanywhere.html.spec/classList.<get-classList>|<get-classList>@com.xemantic.markanywhere.SemanticEvent.Mark(){}[0]
+
+final fun (kotlin/Char).com.xemantic.markanywhere.html.spec/asciiLowercase(): kotlin/Char // com.xemantic.markanywhere.html.spec/asciiLowercase|asciiLowercase@kotlin.Char(){}[0]
+final fun (kotlin/Char).com.xemantic.markanywhere.html.spec/isHtmlWhitespace(): kotlin/Boolean // com.xemantic.markanywhere.html.spec/isHtmlWhitespace|isHtmlWhitespace@kotlin.Char(){}[0]
+final fun (kotlin/String).com.xemantic.markanywhere.html.spec/asciiLowercase(): kotlin/String // com.xemantic.markanywhere.html.spec/asciiLowercase|asciiLowercase@kotlin.String(){}[0]
+final fun (kotlin/String).com.xemantic.markanywhere.html.spec/isHtmlBlank(): kotlin/Boolean // com.xemantic.markanywhere.html.spec/isHtmlBlank|isHtmlBlank@kotlin.String(){}[0]
+final fun (kotlin/String).com.xemantic.markanywhere.html.spec/splitOnHtmlWhitespace(): kotlin.collections/List<kotlin/String> // com.xemantic.markanywhere.html.spec/splitOnHtmlWhitespace|splitOnHtmlWhitespace@kotlin.String(){}[0]
+final fun (kotlin/String).com.xemantic.markanywhere.html.spec/stripAndCollapseHtmlWhitespace(): kotlin/String // com.xemantic.markanywhere.html.spec/stripAndCollapseHtmlWhitespace|stripAndCollapseHtmlWhitespace@kotlin.String(){}[0]
+final fun com.xemantic.markanywhere.html.spec/isHiddenUntilFound(kotlin/String): kotlin/Boolean // com.xemantic.markanywhere.html.spec/isHiddenUntilFound|isHiddenUntilFound(kotlin.String){}[0]
