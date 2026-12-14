@@ -55,6 +55,10 @@ internal class FrontMatterEntry(
     // Whether its value is unknown: kept as YAML source by the parser.
     val isVerbatim: Boolean get() = type == YAML_VERBATIM_TYPE
 
+    // Whether it holds a value only the front matter readers know: a nested
+    // structure or a value kept as source.
+    val isUnreadable: Boolean get() = hasChildren || isVerbatim
+
     // Whether it holds head metadata: scalar text with visible content —
     // not a value kept as source, a nested structure, an empty collection,
     // `null` or blank text.

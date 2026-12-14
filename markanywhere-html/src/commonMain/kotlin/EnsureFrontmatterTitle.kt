@@ -64,14 +64,18 @@ import kotlinx.coroutines.flow.Flow
  * Two shapes are left without a title:
  *
  * - A title entry holding a nested structure (localized titles, say) or kept
- *   as source is no title for [wrapInHtmlDocument], but it is
- *   content: no title is derived and no title entry respelled. Of the other title entries only the usable
- *   one [wrapInHtmlDocument] picks is kept, as spelled, so readers may
- *   disagree on the title as they did on the input — none is when one kept
- *   as source supersedes it, as a later duplicate or the lowercase spelling
- *   of a variant; the empty ones (`null`,
- *   blank, an empty collection) carry nothing, and another usable one would
- *   be a duplicate key, which makes js-yaml reject the whole front matter.
+ *   as source is no title for [wrapInHtmlDocument], but it is content: no
+ *   title is derived and no title entry respelled — unless a later duplicate
+ *   spelled alike supersedes it, as every later-wins reader then reads that
+ *   one instead, so it is dropped like any other title entry not read. Such
+ *   an entry takes part in resolving duplicates as a usable one does, so
+ *   [wrapInHtmlDocument] reads no title when it supersedes the usable ones,
+ *   as a later duplicate or the lowercase spelling of a variant. Of the other
+ *   title entries only the usable one [wrapInHtmlDocument] picks is kept, as
+ *   spelled, so readers may disagree on the title as they did on the input;
+ *   the empty ones (`null`, blank, an empty collection) carry nothing, and
+ *   another usable one would be a duplicate key, which makes js-yaml reject
+ *   the whole front matter.
  *   A frontmatter whose root is a sequence (top-level `item` marks) has no
  *   place for a title entry and passes through unchanged.
  * - When no title can be derived — the first event after the frontmatter
@@ -236,13 +240,22 @@ public fun Flow<SemanticEvent>.ensureFrontmatterTitle(): Flow<SemanticEvent> = s
         flushHeld(titleSlots.associateWith { if (it == slot) entry else emptyList() })
     }
 
+    // whether this title entry is one kept as content though not read: an
+    // unreadable entry no later one spelled alike supersedes — one that
+    // does is read by every later-wins reader instead, and keeping both
+    // would be a duplicate key
+    fun FrontMatterEntry.isKeptUnread(): Boolean = isUnreadable && titleSlots.none {
+        it.start > start && it.key == key && it.readOver(key)
+    }
+
     // emits the held frontmatter keeping, of its title entries, only the
-    // unreadable ones and the one wrapInHtmlDocument reads: the empty ones
-    // carry nothing, and another usable one would be a duplicate key
+    // unreadable ones no duplicate supersedes and the one wrapInHtmlDocument
+    // reads: the empty ones carry nothing, and another usable one would be a
+    // duplicate key
     suspend fun flushWithReadTitleOnly() {
         flushHeld(
             titleSlots.associateWith {
-                if (it.isUnreadable || it == read) it.events() else emptyList()
+                if (it == read || it.isKeptUnread()) it.events() else emptyList()
             }
         )
     }
@@ -272,8 +285,9 @@ public fun Flow<SemanticEvent>.ensureFrontmatterTitle(): Flow<SemanticEvent> = s
         val usable = read
         state = when {
             // a nested or verbatim title is content, not ours to replace or
-            // drop; a sequence has no place for a title entry
-            titleSlots.any { it.isUnreadable } || reader.isSequence -> {
+            // drop, unless a later duplicate supersedes it; a sequence has no
+            // place for a title entry
+            titleSlots.any { it.isKeptUnread() } || reader.isSequence -> {
                 flushWithReadTitleOnly()
                 PassThrough
             }
@@ -373,11 +387,6 @@ public fun Flow<SemanticEvent>.ensureFrontmatterTitle(): Flow<SemanticEvent> = s
 // Which text may precede a frontmatter is a different, HTML question
 // ([mayPrecedeFrontmatter]).
 private fun SemanticEvent.showsNothing(): Boolean = this is Text && !isMetadataValue(text)
-
-// Whether this title entry holds a title [wrapInHtmlDocument] cannot read,
-// though front matter readers do: a nested structure or a value kept as
-// source.
-private val FrontMatterEntry.isUnreadable: Boolean get() = hasChildren || isVerbatim
 
 // These events with an unmark appended for every mark left open.
 private fun List<SemanticEvent>.closed(): List<SemanticEvent> {
