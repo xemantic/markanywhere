@@ -1185,6 +1185,63 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         )
     }
 
+    // Something is about to be written in [cell]: a block boundary before it
+    // becomes a `<br>`. Only [content] — text, an image, a void tag, a nested
+    // table — fills the line; the opener of a span or a link does not, so a
+    // block inside a link adds no `<br>` right after its `[`.
+    fun writeCellBreak(cell: BlockFrame.TableCell, content: Boolean) {
+        if (cell.pendingBreak) {
+            appendLabel("<br>")
+            cell.pendingBreak = false
+            cell.lineEmpty = true
+        }
+        if (content) {
+            cell.written = true
+            cell.lineEmpty = false
+        }
+    }
+
+    // A GFM table cell holds a single line of inline content, so the block
+    // children of a cell are written inline (#219): each block boundary
+    // becomes a `<br>` before the next content — none at the cell's edges —
+    // and a list item keeps its marker (`- x<br>- y`, `1. a<br>2. b`), which
+    // re-parses as text but shows the structure a cell cannot hold; a nested
+    // list's indentation is lost, its markers alone carry it. Handles a block
+    // mark or its close entirely (true); for any other event only writes the
+    // pending `<br>` before it.
+    fun renderInTableCell(event: SemanticEvent): Boolean {
+        val cell = blockStack.lastOrNull { it is TableCell } as? TableCell ?: return false
+        when (event) {
+            is Mark -> if (!event.isTagged && event.name in CELL_BLOCK_NAMES) {
+                val frame = when (event.name) {
+                    "ol" -> BlockFrame.CellBlock(counter = event.attributes["start"]?.toIntOrNull() ?: 1)
+                    "li" -> {
+                        val list = blockStack.lastOrNull() as? CellBlock
+                        val number = list?.counter
+                        if (number != null) list.counter = number + 1
+                        if (cell.written) appendLabel("<br>")
+                        appendLabel(if (number != null) "$number. " else "- ")
+                        cell.written = true
+                        cell.pendingBreak = false
+                        cell.lineEmpty = true
+                        BlockFrame.CellBlock()
+                    }
+                    else -> BlockFrame.CellBlock()
+                }
+                if (!cell.lineEmpty) cell.pendingBreak = true
+                blockStack.addLast(frame)
+                return true
+            } else writeCellBreak(cell, content = event.name in HTML_VOID_ELEMENTS || event.name == "table")
+            is Unmark -> if (!event.isTagged && blockStack.lastOrNull() is CellBlock) {
+                blockStack.removeLast()
+                if (!cell.lineEmpty) cell.pendingBreak = true
+                return true
+            }
+            is Text -> if (event.text.isNotBlank()) writeCellBreak(cell, content = true)
+        }
+        return false
+    }
+
     // Emit a captured table row. An empty row (a layout spacer) is dropped.
     // The first emitted row resolves the table's column count and the header:
     // a row with `th` cells is the header itself; a headerless row gets an
@@ -1274,6 +1331,11 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                 (event is Mark && event.name != "p" && event.name != "caption"))
         ) {
             openItem.firstChild = false
+        }
+
+        if (rowCapture != null && htmlTableDepth == 0 && renderInTableCell(event)) {
+            flush()
+            return
         }
 
         // A `<table>` nested inside a table cell can't be expressed in
@@ -1597,7 +1659,8 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                     // Inside emphasis written as a raw tag a Markdown hard break
                     // would end the line, and the parser closes inline HTML at a
                     // line end — the closing tag would be visible text.
-                    if (inPhrasingRawTag()) writeRaw("<br>")
+                    // A table cell is one line too: `<br>` is its line break.
+                    if (inPhrasingRawTag() || blockStack.any { it is TableCell }) writeRaw("<br>")
                     else pendingHardBreak = true
                     blockStack.addLast(SelfClosed)
                 }
@@ -1751,8 +1814,12 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                         // emphasis ("including inside other inline spans", GFM
                         // table example 200). Structural pipes are emitted
                         // outside this buffer, so escaping it wholesale is safe.
+                        // A line break in the content (a soft break, or one in
+                        // the code of a `pre` written inline, see
+                        // renderInTableCell) would end the row: it reads as a
+                        // space in Markdown anyway.
                         val content = labelBuffers.removeLast().toString()
-                        out(content.replace("|", "\\|"))
+                        out(content.replace("|", "\\|").replace('\n', ' '))
                         out(" |")
                         // Empty padding cells for a colspan > 1.
                         repeat((frame as TableCell).colspan - 1) { out("  |") }
@@ -2011,7 +2078,7 @@ private class PendingInlineOpen(val name: String, val frame: BlockFrame.Inline)
 
 private sealed interface BlockFrame {
     fun isInline(): Boolean = when (this) {
-        is Paragraph, Heading, is Inline, is Link, is TableCell, is TaggedInline -> true
+        is Paragraph, Heading, is Inline, is Link, is TableCell, is CellBlock, is TaggedInline -> true
         else -> false
     }
     data object Heading : BlockFrame
@@ -2092,7 +2159,18 @@ private sealed interface BlockFrame {
         var cellCount: Int = 0,
         var hadHeaderCell: Boolean = false
     ) : BlockFrame
-    class TableCell(val isHeader: Boolean, val colspan: Int = 1) : BlockFrame
+    class TableCell(val isHeader: Boolean, val colspan: Int = 1) : BlockFrame {
+        // Block children of the cell are separated by `<br>` (see
+        // renderInTableCell): [written] — anything written in the cell yet;
+        // [lineEmpty] — nothing since the last `<br>` or list item marker;
+        // [pendingBreak] — a block boundary awaits the next content.
+        var written = false
+        var lineEmpty = true
+        var pendingBreak = false
+    }
+    // A block inside a table cell, written inline (see renderInTableCell).
+    // [counter]: the next item number of an `ol`, null for any other block.
+    class CellBlock(var counter: Int? = null) : BlockFrame
 }
 
 // Mark names that introduce a block-level structure in Markdown output.
@@ -2114,6 +2192,15 @@ private val HELD_RAW_INLINE_TAGS = setOf(
 // Raw tags whose text content, indentation included, is kept as written.
 private val VERBATIM_RAW_TAGS = setOf("pre", "textarea", "code", "listing", "xmp", "plaintext") +
     HTML_RAW_TEXT_ELEMENTS
+
+// Blocks written inline in a table cell (see renderInTableCell) — every
+// Markdown block but a nested table, which is written as raw HTML.
+private val CELL_BLOCK_NAMES = setOf(
+    "h1", "h2", "h3", "h4", "h5", "h6",
+    "p", "caption", "hr", "blockquote",
+    "ul", "ol", "li",
+    "pre"
+)
 
 private val BLOCK_LEVEL_MARK_NAMES = setOf(
     "h1", "h2", "h3", "h4", "h5", "h6",
