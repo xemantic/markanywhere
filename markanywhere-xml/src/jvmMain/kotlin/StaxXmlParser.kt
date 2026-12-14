@@ -38,15 +38,15 @@ import javax.xml.stream.XMLStreamReader
  * control flow of a [Flow]-driven pipeline: it wants to ask for the next
  * characters, while a flow wants to hand them over. The two are bridged by
  * running the pull loop on a dedicated view of [Dispatchers.IO] against a
- * [Reader] blocking on a
- * [Channel] which a coroutine fills from [parse]'s chunks. Parsing is
- * therefore incremental, and memory stays bounded by the channel rather than
- * by the document — but the latency is the JDK reader's, coarser than
- * [MarkanywhereXmlParser]'s: it reports nothing until the first five characters
- * of the document have arrived — the length of the `<?xml` it reads ahead for
- * at the document start — so a source delivering `<a>` and then waiting gets
- * no event for `a` until more input comes. Past that start an element is reported as soon as its tag has
- * been read, while text is reported only once the markup after it begins.
+ * [Reader] blocking on a [Channel] which a coroutine fills from [parse]'s
+ * chunks. Parsing is therefore incremental, and memory stays bounded by the
+ * channel rather than by the document — but the latency is the JDK reader's,
+ * coarser than [MarkanywhereXmlParser]'s: it reports nothing until the first
+ * five characters of the document have arrived — the length of the `<?xml` it
+ * reads ahead for at the document start — so a source delivering `<a>` and
+ * then waiting gets no event for `a` until more input comes. Past that start
+ * an element is reported as soon as its tag has been read, while text is
+ * reported only once the markup after it begins.
  *
  * What that costs, and what a native implementation would save: a thread
  * held by the pull loop for the whole parse — blocked in [runBlocking]

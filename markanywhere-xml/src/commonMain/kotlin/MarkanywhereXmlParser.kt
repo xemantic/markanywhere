@@ -165,10 +165,9 @@ private class XmlDocumentReader(
     /**
      * Whether nothing but whitespace, comments and processing instructions has
      * been read — no element, no character data and no DOCTYPE — so a DOCTYPE
-     * may follow. Cleared where content starts — at the first character of
-     * text which is no whitespace, at a `]` or a reference in content, and at
-     * the opening of a CDATA section, even an empty one — rather than where
-     * character data is appended, which an empty section never does.
+     * may follow. Cleared wherever character data is appended, at the opening
+     * of a CDATA section, which an empty one never appends to, at the start of
+     * an element and at the start of a DOCTYPE.
      */
     private var isDoctypeAllowed = true
 
@@ -389,10 +388,7 @@ private class XmlDocumentReader(
     private fun process(char: Char) {
         when (state) {
             CONTENT -> when (char) {
-                ']' -> {
-                    brackets++
-                    isDoctypeAllowed = false
-                }
+                ']' -> brackets++
                 '>' -> if (brackets >= 2) {
                     // Only the last two brackets are the `]]>`.
                     brackets -= 2
@@ -406,10 +402,7 @@ private class XmlDocumentReader(
                     releaseBrackets()
                     when (char) {
                         '<' -> startMarkup()
-                        '&' -> {
-                            isDoctypeAllowed = false
-                            startReference(inAttribute = false)
-                        }
+                        '&' -> startReference(inAttribute = false)
                         '\r' -> appendLineFeed()
                         else -> appendText(char)
                     }
@@ -971,21 +964,23 @@ private class XmlDocumentReader(
     }
 
     private fun appendText(char: Char) {
-        if (char.isXmlWhitespace()) {
-            if (isOutsideElementsWhitespace() && text.length >= MAX_LAYOUT_WHITESPACE) return
-        } else {
-            textHasContent = true
-            isDoctypeAllowed = false
+        if (!char.isXmlWhitespace()) {
+            appendCharacterData(char)
+            return
         }
+        if (isOutsideElementsWhitespace() && text.length >= MAX_LAYOUT_WHITESPACE) return
         text.append(char)
     }
 
     /**
-     * Appends a character written as character data — in a CDATA section or
-     * as a reference — which is never layout, even where it is whitespace.
+     * Appends a character known to be character data — text which is no
+     * whitespace, any character of a CDATA section or of a resolved reference,
+     * or a `]` released from [brackets] — which is never layout, even where it
+     * is whitespace.
      */
     private fun appendCharacterData(char: Char) {
         textHasContent = true
+        isDoctypeAllowed = false
         text.append(char)
     }
 
