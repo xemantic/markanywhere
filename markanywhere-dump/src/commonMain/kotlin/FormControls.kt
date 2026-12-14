@@ -39,7 +39,7 @@ import com.xemantic.markanywhere.html.spec.stripAndCollapseHtmlWhitespace
  *
  * @property value the control's current `value`, or `null` when the capture
  *   could not read it (the markup is then kept as it is). For a `<select>`,
- *   the value of the option it has selected.
+ *   the [selectValue] of the options it has selected.
  * @property checked whether a checkbox or radio is ticked now, or `null` when
  *   the capture could not read it (the markup's `checked` is then kept).
  * @property selected whether an `<option>` is selected now, including the
@@ -171,6 +171,18 @@ public fun captureFormControl(
         }
     )
 }
+
+/**
+ * The [FormControlState.value] of a `<select>` whose selected options submit
+ * [selectedValues], in tree order: the first that is not empty, else the
+ * first, or `null` when none is selected. A `multiple` select submits each of
+ * them, so a secret one is `filled` once any of them has a value — not judged
+ * by its first, a placeholder submitting `""` (which a select's own `value`
+ * property reports). A capture reading the selection hands every selected
+ * option's value here, so both producers judge the select alike.
+ */
+public fun selectValue(selectedValues: List<String>): String? =
+    selectedValues.firstOrNull { it.isNotEmpty() } ?: selectedValues.firstOrNull()
 
 /**
  * Whether [isRedactedControl] can hold for an element named [name] at all,

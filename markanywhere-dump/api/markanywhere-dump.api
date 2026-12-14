@@ -58,6 +58,7 @@ public final class com/xemantic/markanywhere/dump/FormControlsKt {
 	public static final fun isRedactedControl (Ljava/lang/String;Ljava/util/Map;Lcom/xemantic/markanywhere/dump/FormControlState;)Z
 	public static final fun readsMaskedState (Ljava/lang/String;Ljava/util/Map;)Z
 	public static final fun secretValueTexts (Ljava/lang/String;Ljava/util/Map;Lcom/xemantic/markanywhere/dump/FormControlState;)Ljava/util/List;
+	public static final fun selectValue (Ljava/util/List;)Ljava/lang/String;
 }
 
 public final class com/xemantic/markanywhere/dump/ScrollingKt {

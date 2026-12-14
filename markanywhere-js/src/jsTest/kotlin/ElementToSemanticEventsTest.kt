@@ -1147,6 +1147,32 @@ class ElementToSemanticEventsTest {
         }
     }
 
+    /**
+     * A `multiple` select submits every option it has selected, so a secret
+     * one is `filled` once any of them has a value — not judged by the first,
+     * which is all its own `value` reports. Issue #190.
+     */
+    @Test
+    fun `should judge a secret multiple select by every option it has selected`() = runTest {
+        // given
+        document.body!!.innerHTML = """
+            <select id="card" autocomplete="cc-number" multiple><option value="" selected>Pick</option><option value="4111" selected>Visa</option></select>
+        """.trimIndent()
+
+        // when
+        val events = document.body!!.toSemanticEvents()
+
+        // then
+        events sameAs semanticEvents(tagged = true) {
+            "body" {
+                "select"("id" to "card", "autocomplete" to "cc-number", "multiple" to "", REDACTED to "filled") {
+                    "option"("value" to "") { +"Pick" }
+                    "option"("value" to "4111") { +"Visa" }
+                }
+            }
+        }
+    }
+
     @Test
     fun `should drop capture annotations the page authored`() = runTest {
         // given - only a producer may write them: a faked ref or display would

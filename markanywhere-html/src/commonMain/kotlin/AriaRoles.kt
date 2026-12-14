@@ -20,6 +20,7 @@ import com.xemantic.markanywhere.SemanticEvent.Mark
 import com.xemantic.markanywhere.dump.AccessibilityAnnotations
 import com.xemantic.markanywhere.html.spec.asciiLowercase
 import com.xemantic.markanywhere.html.spec.isHtmlWhitespace
+import com.xemantic.markanywhere.html.spec.parseHtmlInteger
 
 /**
  * The role an author gave this element with the `role` attribute, ASCII
@@ -122,7 +123,7 @@ internal fun Mark.hasPresentationalRole(): Boolean =
  */
 internal fun Mark.undoesPresentationalRole(): Boolean =
     isNativelyFocusable()
-        || this["tabindex"]?.isHtmlInteger() == true
+        || this["tabindex"]?.let(::parseHtmlInteger) != null
         || isEditingHost()
         || this[AccessibilityAnnotations.SCROLLABLE] == "true"
         || attributes.keys.any { it in GLOBAL_ARIA_ATTRIBUTES }
@@ -149,19 +150,6 @@ private fun Mark.isEditingHost(): Boolean =
     this["contenteditable"]?.asciiLowercase() in EDITING_HOST_VALUES
 
 private val EDITING_HOST_VALUES = setOf("", "true", "plaintext-only")
-
-/**
- * Whether the HTML rules for parsing integers read a number here: leading
- * whitespace skipped, an optional sign, then at least one digit — whatever
- * follows is ignored, so `"1.5"` is `1`. A `tabindex` only matters as valid
- * or not, so the value itself is never needed.
- */
-private fun String.isHtmlInteger(): Boolean {
-    var index = indexOfFirst { !it.isHtmlWhitespace() }
-    if (index < 0) return false
-    if (this[index] == '-' || this[index] == '+') index++
-    return index < length && this[index] in '0'..'9'
-}
 
 /**
  * The global ARIA states and properties (WAI-ARIA 1.2 §6.4, plus

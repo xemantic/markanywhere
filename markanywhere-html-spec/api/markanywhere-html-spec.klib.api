@@ -20,3 +20,5 @@ final fun (kotlin/String).com.xemantic.markanywhere.html.spec/isHtmlBlank(): kot
 final fun (kotlin/String).com.xemantic.markanywhere.html.spec/splitOnHtmlWhitespace(): kotlin.collections/List<kotlin/String> // com.xemantic.markanywhere.html.spec/splitOnHtmlWhitespace|splitOnHtmlWhitespace@kotlin.String(){}[0]
 final fun (kotlin/String).com.xemantic.markanywhere.html.spec/stripAndCollapseHtmlWhitespace(): kotlin/String // com.xemantic.markanywhere.html.spec/stripAndCollapseHtmlWhitespace|stripAndCollapseHtmlWhitespace@kotlin.String(){}[0]
 final fun com.xemantic.markanywhere.html.spec/isHiddenUntilFound(kotlin/String): kotlin/Boolean // com.xemantic.markanywhere.html.spec/isHiddenUntilFound|isHiddenUntilFound(kotlin.String){}[0]
+final fun com.xemantic.markanywhere.html.spec/parseHtmlInteger(kotlin/String): kotlin/Int? // com.xemantic.markanywhere.html.spec/parseHtmlInteger|parseHtmlInteger(kotlin.String){}[0]
+final fun com.xemantic.markanywhere.html.spec/parseHtmlNonNegativeInteger(kotlin/String): kotlin/Int? // com.xemantic.markanywhere.html.spec/parseHtmlNonNegativeInteger|parseHtmlNonNegativeInteger(kotlin.String){}[0]
