@@ -25,7 +25,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
 
 /**
  * The snapshot [captureSnapshot] takes once Blink has laid out the content it
@@ -82,28 +84,54 @@ private const val MAX_LAYOUT_ROUNDS = 4
  * Asks Blink for the computed style of each of the elements with these
  * [backendNodeIds], `true` when it could ask at all.
  */
-private suspend fun Tab.forceStyles(backendNodeIds: List<Int>): Boolean = try {
+private suspend fun Tab.forceStyles(backendNodeIds: List<Int>): Boolean = forceStyles(
+    backendNodeIds = backendNodeIds,
     // a node id exists only below a document the DOM agent handed out
-    dom.getDocument(depth = 0)
-    val nodeIds = dom.pushNodesByBackendIdsToFrontend(backendNodeIds).nodeIds
-    css.enable()
+    prepareDom = { dom.getDocument(depth = 0) },
+    pushNodes = { ids -> dom.pushNodesByBackendIdsToFrontend(ids).nodeIds },
+    enableCss = { css.enable() },
+    disableCss = { css.disable() },
+    forceStyle = { nodeId -> forceStyle(nodeId) },
+)
+
+/**
+ * The protocol of [Tab.forceStyles], separated from CDP so it can be exercised
+ * without a browser: [prepareDom], one batched [pushNodes], then [enableCss]
+ * bounded by [cssEnableTimeout] (see [CSS_ENABLE_TIMEOUT]), [forceStyle] for
+ * each node still in the page concurrently, and [disableCss] at the end
+ * whatever happened. `false` on a timeout or any failure: the findable content
+ * is then captured as the snapshot finds it, laying out nothing, so nothing
+ * hidden is revealed.
+ */
+internal suspend fun forceStyles(
+    backendNodeIds: List<Int>,
+    prepareDom: suspend () -> Unit,
+    pushNodes: suspend (backendNodeIds: List<Int>) -> List<Int>,
+    enableCss: suspend () -> Unit,
+    disableCss: suspend () -> Unit,
+    forceStyle: suspend (nodeId: Int) -> Unit,
+    cssEnableTimeout: Duration = CSS_ENABLE_TIMEOUT,
+): Boolean = try {
+    prepareDom()
+    val nodeIds = pushNodes(backendNodeIds)
     try {
-        coroutineScope {
-            nodeIds
-                .filter { it != 0 } // 0: no such node any more
-                .map { nodeId -> async { forceStyle(nodeId) } }
-                .awaitAll()
-        }
+        withTimeoutOrNull(cssEnableTimeout) { enableCss() } != null &&
+            coroutineScope {
+                nodeIds
+                    .filter { it != 0 } // 0: no such node any more
+                    .map { nodeId -> async { forceStyle(nodeId) } }
+                    .awaitAll()
+                true
+            }
     } finally {
         withContext(NonCancellable) {
             try {
-                css.disable()
+                disableCss()
             } catch (_: Exception) {
                 // an agent left enabled costs only its events; the capture stands
             }
         }
     }
-    true
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
