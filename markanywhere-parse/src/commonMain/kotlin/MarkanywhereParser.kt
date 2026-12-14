@@ -2930,11 +2930,26 @@ private class ParserState(
         escaped = false
         if (inEntityRef) abortEntityRef()
         val run = inlineBuffer.toString()
-        if (run in ESCAPE_HELD_RUNS) {
+        if (run in ESCAPE_HELD_RUNS || inlineBuffer.isToggleThenEmphasisRun()) {
             inlineBuffer.clear()
             +run
         }
         +"\\"
+    }
+
+    /**
+     * Resolve a `\` left pending in [escaped] where the input ends a paragraph:
+     * it escapes nothing, so it is literal text. Inside a link or image still
+     * in flight (a `]` awaiting the next char, a reference label) it would land
+     * in the label capture, so it is deferred to [flushPendingTrailingBackslash]
+     * — after [flushInline] resolves the label — as a `\` before a line end is.
+     */
+    private suspend fun SemanticEventScope.settleEscapeAtEndOfInput() {
+        if (!escaped) return
+        if (inLink || inImage) {
+            escaped = false
+            paragraphTrailingBackslash = true
+        } else emitPendingEscapeAsLiteral()
     }
 
     /**
@@ -7711,11 +7726,15 @@ private class ParserState(
         while (true) {
             when (val mode = blockMode) {
                 is Heading -> {
+                    // A `\` ending the input escapes nothing: literal text
+                    // (GFM §6.7) — [flushInline] alone would drop it.
+                    if (escaped) emitPendingEscapeAsLiteral()
                     flushInline()
                     unmark("h${mode.level}")
                     replaceMode(Start)
                 }
                 Paragraph -> {
+                    settleEscapeAtEndOfInput()
                     flushInline()
                     flushPendingTrailingBackslash()
                     unmark("p")
@@ -7737,6 +7756,7 @@ private class ParserState(
                         }
                         emitParagraphLineBreak()
                         processInlineContent(line.trimEnd(' '))
+                        settleEscapeAtEndOfInput()
                         flushInline()
                     }
                     flushPendingTrailingBackslash()
