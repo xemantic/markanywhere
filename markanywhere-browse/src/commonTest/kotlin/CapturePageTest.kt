@@ -364,6 +364,167 @@ class CapturePageTest {
     }
 
     /**
+     * An element that never lays out a box — a `<style>`, `<script>`,
+     * `<template>` or `<input type=hidden>` — cannot tell whether Blink laid
+     * the content out, so the first child that can have a box decides, and
+     * content made of such elements alone is not named. Issue #192.
+     */
+    @Test
+    fun `should name findable content by its first child that can lay out a box`() {
+        // given
+        val page = NamedNodes(
+            Node("DETAILS", parent = 1),
+            Node("STYLE", parent = 2, laidOut = false),
+            Node("SUMMARY", parent = 2, display = "list-item"),
+            Node("INPUT", parent = 2, laidOut = false, attributes = mapOf("type" to "Hidden")),
+            Node("SCRIPT", parent = 2, laidOut = false),
+            Node("P", parent = 2, laidOut = false),
+            Node("DIV", parent = 1, attributes = mapOf("hidden" to "until-found")),
+            Node("TEMPLATE", parent = 8, laidOut = false),
+            Node("P", parent = 8),
+            Node("DETAILS", parent = 1),
+            Node("SUMMARY", parent = 11, display = "list-item"),
+            Node("STYLE", parent = 11, laidOut = false),
+        )
+
+        // when
+        val content = SnapshotDom(page.snapshot()).findableContentOutsideLayout()
+
+        // then - the details' paragraph; the until-found div Chrome laid out already
+        assert(content == listOf(8))
+    }
+
+    /**
+     * A first child that lays out no box of its own while its descendants do
+     * (`display:contents`) shows the content laid out, so it costs no round
+     * of forcing. Issue #192.
+     */
+    @Test
+    fun `should not name findable content by a child laying out no box of its own`() {
+        // given
+        val page = NamedNodes(
+            Node("DIV", parent = 1, attributes = mapOf("hidden" to "until-found")),
+            Node("DIV", parent = 2, laidOut = false, attributes = mapOf("style" to "display:contents")),
+            Node("P", parent = 3),
+        )
+
+        // when
+        val content = SnapshotDom(page.snapshot()).findableContentOutsideLayout()
+
+        // then
+        assert(content.isEmpty())
+    }
+
+    /**
+     * A `[hidden]` element or a closed `<dialog>` lays out a box once author
+     * CSS gives it one (Bootstrap `d-flex` is `display:flex !important`), so
+     * it still decides whether the content is laid out. Issue #192.
+     */
+    @Test
+    fun `should name findable content by a hidden or closed dialog child`() {
+        // given
+        val page = NamedNodes(
+            Node("DETAILS", parent = 1),
+            Node("SUMMARY", parent = 2, display = "list-item"),
+            Node("DIV", parent = 2, laidOut = false, attributes = mapOf("hidden" to "", "class" to "d-flex")),
+            Node("DIV", parent = 1, attributes = mapOf("hidden" to "until-found")),
+            Node("DIALOG", parent = 5, laidOut = false),
+        )
+
+        // when
+        val content = SnapshotDom(page.snapshot()).findableContentOutsideLayout()
+
+        // then
+        assert(content == listOf(5, 7))
+    }
+
+    /**
+     * A closed `<details style="display:contents">` lays out no box of its
+     * own, but its `<summary>` is laid out, so nothing around it skips its
+     * content — which is named like that of any laid-out details. Issue #192.
+     */
+    @Test
+    fun `should name the content of a closed details laying out no box of its own`() {
+        // given
+        val page = NamedNodes(
+            Node("DETAILS", parent = 1, laidOut = false, attributes = mapOf("style" to "display:contents")),
+            Node("SUMMARY", parent = 2, display = "list-item"),
+            Node("P", parent = 2, laidOut = false),
+        )
+
+        // when
+        val content = SnapshotDom(page.snapshot()).findableContentOutsideLayout()
+
+        // then
+        assert(content == listOf(5))
+    }
+
+    @Test
+    fun `should keep the first snapshot when retaking it fails`() = runTest {
+        // given - a closed details whose content Blink has not laid out
+        val first = NamedNodes(
+            Node("DETAILS", parent = 1),
+            Node("P", parent = 2, laidOut = false),
+        ).snapshot()
+        var snapshots = 0
+
+        // when - the page navigates away after the forced layout
+        val snapshot = layOutFindableContent(
+            captureSnapshot = {
+                if (snapshots++ == 0) first else error("Cannot find context with specified id")
+            },
+            forceLayout = { true },
+        )
+
+        // then
+        assert(snapshot === first)
+        assert(snapshots == 2)
+    }
+
+    @Test
+    fun `should not retake the snapshot when nothing was laid out`() = runTest {
+        // given
+        val first = NamedNodes(
+            Node("DETAILS", parent = 1),
+            Node("P", parent = 2, laidOut = false),
+        ).snapshot()
+        var snapshots = 0
+        val forced = mutableListOf<List<Int>>()
+
+        // when
+        val snapshot = layOutFindableContent(
+            captureSnapshot = { snapshots++; first },
+            forceLayout = { forced += it; false },
+        )
+
+        // then
+        assert(snapshot === first)
+        assert(snapshots == 1)
+        assert(forced == listOf(listOf(4)))
+    }
+
+    @Test
+    fun `should not force the same content twice`() = runTest {
+        // given - a display:none paragraph, which forcing does not lay out
+        val unchanged = NamedNodes(
+            Node("DETAILS", parent = 1),
+            Node("P", parent = 2, laidOut = false),
+        ).snapshot()
+        var snapshots = 0
+        val forced = mutableListOf<List<Int>>()
+
+        // when
+        layOutFindableContent(
+            captureSnapshot = { snapshots++; unchanged },
+            forceLayout = { forced += it; true },
+        )
+
+        // then
+        assert(snapshots == 2)
+        assert(forced == listOf(listOf(4)))
+    }
+
+    /**
      * The parts of an `<svg>` are not CSS boxes, so the capture leaves the
      * display of a laid-out part out — until a `<foreignObject>`, whose
      * children are HTML laid out by CSS again. A part laying out nothing is

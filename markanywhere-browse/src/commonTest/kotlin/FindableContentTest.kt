@@ -62,6 +62,26 @@ class FindableContentTest {
     }
 
     @Test
+    fun `should record the display of the content of a closed details laying out no box of its own`() = runTest {
+        // when
+        val dump = capture()
+
+        // then - issue #192
+        assert(dump.element("contents-details")[DISPLAY] == "contents")
+        assert(dump.element("contents-answer")[DISPLAY] == "block")
+    }
+
+    @Test
+    fun `should record the display of findable content opening with an element never laid out`() = runTest {
+        // when
+        val dump = capture()
+
+        // then - issue #192
+        assert(dump.element("styled-faq")[DISPLAY] == "block")
+        assert(dump.element("styled-answer")[DISPLAY] == "block")
+    }
+
+    @Test
     fun `should keep the title of a graphic in a closed details laying out nothing`() = runTest {
         // when
         val dump = capture()
@@ -90,8 +110,8 @@ class FindableContentTest {
         assert(dump.element("gone-faq-p")[DISPLAY] == null)
     }
 
+    /** Captures the test page with its findable content inserted right before the capture. */
     private suspend fun capture(): SemanticEventDump = runInBrowser { browser ->
-        // given - the findable content inserted right before the capture
         val tab = browser.get(testPageUrl("findable-content.html"))
         tab.waitUntilLoaded()
         tab.rawEvaluate(

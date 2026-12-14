@@ -86,6 +86,14 @@ private val NO_SHOWN_TEXT_ELEMENTS = setOf(
 // browser's locale, rather than by the value string (verified live)
 private val LOCALE_FORMATTED_INPUT_TYPES = setOf("date", "month", "week", "time", "datetime-local", "number")
 
+// the elements the UA stylesheet renders `display: none` (HTML §15.3.1) —
+// author CSS could override most of them, which pages next to never do —
+// plus <noscript> with scripting on and the <source>/<track> of media
+private val NEVER_BOXED_ELEMENTS = setOf(
+    "area", "base", "basefont", "datalist", "head", "link", "meta", "noembed", "noframes",
+    "noscript", "param", "rp", "script", "source", "style", "template", "title", "track",
+)
+
 /**
  * The result of a [capturePage]: the [SemanticEventDump] plus the `ref →
  * backendNodeId` registry that lets [PageSession] resolve a short element ref
@@ -177,9 +185,8 @@ internal suspend fun Tab.capturePage(
  * This drives CDP domain state it does not own (issue #185), so only one
  * capture at a time may drive the tab, and nothing else may rely on that
  * state across it — today only [PageSession] drives a tab. Within one capture
- * [layOutFindableContent] (its `forceStyles`) runs the same `DOM.getDocument`
- * and `CSS.enable` / `CSS.disable` sequence before this one, harmless since
- * the two run one after the other, never overlapping:
+ * [layOutFindableContent] runs the same `DOM.getDocument` before this one,
+ * harmless since the two run one after the other, never overlapping:
  * - `DOM.getDocument` enables the DOM agent if it was off and **invalidates
  *   every node id** handed out before it (kdriver itself calls it throughout,
  *   so its own element handles re-resolve anyway);
@@ -201,8 +208,7 @@ private suspend fun Tab.maskedControls(backendNodeIds: List<Int>): Set<Int> = re
 )
 
 /**
- * How long [readMaskedControls] and the findable-content layout
- * ([layOutFindableContent]) wait for `CSS.enable`, which Blink may answer
+ * How long [readMaskedControls] waits for `CSS.enable`, which Blink may answer
  * only after loading the content of every stylesheet: one still in flight
  * would otherwise stall the dump without anything throwing.
  */
@@ -472,24 +478,51 @@ internal class SnapshotDom(
      * The backend node ids of one element of each run of findable content
      * Blink skipped laying out (see [layOutFindableContent]): content the
      * browser skips rendering though find-in-page and fragment navigation
-     * reveal it — the children of a laid-out element hidden until found, and
-     * of a laid-out closed `<details>` but the `<summary>` it shows. Picked is
-     * the first element of the content, unless it is laid out already (Blink
-     * laid the content out itself, or an earlier round had it laid out) or it
-     * is in [forced] (forcing it changed nothing, as for a `display:none`
-     * element). A root that is not laid out itself — below a `display:none`
-     * or an author `content-visibility: hidden`, which find-in-page skips —
-     * is left alone, its content hidden for good.
+     * reveal it — the children of an element hidden until found, and of a
+     * closed `<details>` but the `<summary>` it shows. Picked is the first
+     * element of the content that can lay out a box ([canLayOutBox]: one
+     * that cannot does not tell whether Blink laid the content out), unless
+     * it or, `display:contents`, a descendant is laid out already
+     * (Blink laid the content out itself, or an earlier round had it
+     * laid out) or it is in [forced] (forcing it changed nothing, as for a
+     * `display:none` element). Only the content of a root laid out itself,
+     * or laying out no box of its own while a descendant is laid out
+     * (`display:contents`, whose shown `<summary>` is), is named: a root
+     * nothing in is laid out sits below a `display:none` or an author
+     * `content-visibility: hidden`, which find-in-page skips too, so its
+     * content is left hidden for good.
      */
     fun findableContentOutsideLayout(forced: Set<Int> = emptySet()): List<Int> =
         nodeType.indices.mapNotNull { index ->
-            if (index !in laidOut || !revealsContentOnFind(index)) return@mapNotNull null
-            val content = children[index].filter { isElement(it) }.let { elements ->
-                if (name(index) != "details") elements
-                else elements.minus(elements.firstOrNull { name(it) == "summary" } ?: -1)
-            }.firstOrNull() ?: return@mapNotNull null
-            backendNodeId(content).takeIf { content !in laidOut && it !in forced }
+            if (!subtreeHasLayout[index] || !revealsContentOnFind(index)) return@mapNotNull null
+            val content = firstFindableContentElement(index) ?: return@mapNotNull null
+            backendNodeId(content).takeIf { !subtreeHasLayout[content] && it !in forced }
         }
+
+    /**
+     * The first child element of the findable content of [root] that can lay
+     * out a box — past the first `<summary>` of a `<details>`, which it shows.
+     */
+    private fun firstFindableContentElement(root: Int): Int? {
+        var summaryShown = name(root) != "details"
+        return children[root].firstOrNull { child ->
+            when {
+                !isElement(child) -> false
+                !summaryShown && name(child) == "summary" -> {
+                    summaryShown = true
+                    false
+                }
+                else -> canLayOutBox(child)
+            }
+        }
+    }
+
+    /** Whether the element can lay out a box: not one the UA stylesheet never renders. */
+    private fun canLayOutBox(index: Int): Boolean = when (name(index)) {
+        in NEVER_BOXED_ELEMENTS -> false
+        "input" -> attribute(index, "type")?.equals("hidden", ignoreCase = true) != true
+        else -> true
+    }
 
     /**
      * Whether this node is an element whose content the browser reveals on
