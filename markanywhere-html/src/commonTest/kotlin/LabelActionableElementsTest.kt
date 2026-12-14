@@ -594,10 +594,11 @@ class LabelActionableElementsTest {
     }
 
     @Test
-    fun `should name a link beside a nested control's placeholder`() = runTest {
-        // given
+    fun `should let a nested control's placeholder settle the enclosing control`() = runTest {
+        // given - the placeholder inserted into the button is content of the
+        // link too, so the link needs no label of its own
         val input = semanticEvents(tagged = true) {
-            "a"("href" to "/card", "aria-label" to "Open card") { "button" { "svg" { } } }
+            "a"("href" to "/card", "title" to "Card") { "button" { "svg" { } } }
         }
 
         // when
@@ -605,8 +606,7 @@ class LabelActionableElementsTest {
 
         // then
         output sameAs semanticEvents(tagged = true) {
-            "a"("href" to "/card", "aria-label" to "Open card") {
-                +"Open card"
+            "a"("href" to "/card", "title" to "Card") {
                 "button" {
                     "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
                     "svg" { }
@@ -709,6 +709,115 @@ class LabelActionableElementsTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `should keep a link's label out of a cell it wraps`() = runTest {
+        // given - the renderer moves a cell out of a link, so a label written
+        // into the cell would leave the link empty; the cell keeps its own name
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/a", "aria-label" to "L") { "td"("title" to "T") { } }
+            "a"("href" to "/x", "aria-label" to "Open") { "div"("role" to "cell") { } }
+            "a"("href" to "/y") { "div"("role" to "cell") { "svg" { } } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/a", "aria-label" to "L") {
+                +"L"
+                "td"("title" to "T") { +"T" }
+            }
+            "a"("href" to "/x", "aria-label" to "Open") {
+                +"Open"
+                "div"("role" to "cell") { }
+            }
+            "a"("href" to "/y") {
+                "img"("alt" to GRAPHIC_PLACEHOLDER_ALT) { }
+                "div"("role" to "cell") { "svg" { } }
+            }
+        }
+    }
+
+    @Test
+    fun `should not write a row's name into its cells`() = runTest {
+        // given - a ref-bearing row is a control, but its name is not its cells'
+        val input = semanticEvents(tagged = true) {
+            "div"("role" to "row", AccessibilityAnnotations.REF to "7", "aria-label" to "Order 42") {
+                "div"("role" to "cell", "title" to "Shipped") { }
+            }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "div"("role" to "row", AccessibilityAnnotations.REF to "7", "aria-label" to "Order 42") {
+                +"Order 42"
+                "div"("role" to "cell", "title" to "Shipped") { +"Shipped" }
+            }
+        }
+    }
+
+    @Test
+    fun `should not write a descendant's name into the heading a link wraps`() = runTest {
+        // given - rule 2 still labels the link, but a badge's status is no
+        // section title, so it stays beside the heading
+        val input = semanticEvents(tagged = true) {
+            "a"("href" to "/inbox") { "h3" { "span"("aria-label" to "3 new") { } } }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "a"("href" to "/inbox") {
+                +"3 new"
+                "h3" { "span"("aria-label" to "3 new") { } }
+            }
+        }
+    }
+
+    @Test
+    fun `should apply the heading rules to a focusable heading`() = runTest {
+        // given - an SPA router makes the page h1 focusable, which gives it a
+        // ref; it still renders as a heading, not as a control needing a label
+        val input = semanticEvents(tagged = true) {
+            "h1"("tabindex" to "-1", AccessibilityAnnotations.REF to "4") { "svg" { } }
+            "h1"("tabindex" to "-1", AccessibilityAnnotations.REF to "5") {
+                "span"("aria-label" to "3 new") { }
+            }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs input
+    }
+
+    @Test
+    fun `should not name a heading or cell role in running text`() = runTest {
+        // given - simplifyHtml promotes no block role inside a paragraph, so a
+        // name written there would be flattened into the paragraph's text
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                +"Hello "
+                "span"("role" to "cell", "title" to "X") { }
+                "span"("role" to "heading", "title" to "Y") { }
+                +" end"
+            }
+        }
+
+        // when
+        val output = input.labelActionableElements()
+
+        // then
+        output sameAs input
     }
 
     @Test

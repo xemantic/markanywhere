@@ -92,22 +92,28 @@ import kotlinx.coroutines.flow.flow
  * tooltip (`<h3><span aria-label="3 new">`), not a section title — an empty
  * control is a ref that says nothing about what it does, an empty heading is
  * only an empty heading. Nor does rule 3: the placeholder says "a picture to
- * click", and a heading is not clicked. A heading is not itself a control, but
- * the name inserted into it is content of a control around it — the Bing logo
- * link `<a><h1 title>` is labelled once, by its heading, rather than getting a
- * second copy of the name beside it.
+ * click", and a heading is not clicked. A heading is not itself a control, and
+ * a focusable one (an SPA router's `<h1 tabindex="-1">`, which carries a ref)
+ * is still judged as a heading. The name inserted into a heading is content of
+ * a control around it — the Bing logo link `<a><h1 title>` is labelled once, by
+ * its heading, rather than getting a second copy of the name beside it. Not so
+ * for a cell: the renderer moves a cell out of a link, so a name inserted into
+ * one labels no control around it. A heading or cell *role* counts only where
+ * [simplifyHtml] promotes it ([BlockRoleContext]), never in running text, where
+ * the name would be flattened into the paragraph.
  *
- * The other way round, a control's label goes **into** an empty heading it
- * wraps rather than beside it (`<a title="Home"><h1></h1></a>` → `# Home`, the
- * placeholder too), unless the heading belongs to a control nested in between.
- * A control's own `aria-label` is its accessible name ahead of anything its
- * content says (accname step 2C), so it also wins over the `title` of an empty
- * heading inside it — which still names the heading when the control turns
- * out to show a label of its own.
+ * The other way round, a control's own name — or its placeholder — goes
+ * **into** an empty heading it wraps rather than beside it (`<a title="Home">
+ * <h1></h1></a>` → `# Home`), unless the heading belongs to a control nested in
+ * between; a rule-2 name stays beside it, for the reason above, and nothing is
+ * written into a cell. A control's own `aria-label` is its accessible name
+ * ahead of anything its content says (accname step 2C), so it also wins over
+ * the `title` of an empty heading inside it — which still names the heading
+ * when the control turns out to show a label of its own.
  *
- * The placeholder is no name: it settles the control it is inserted into, but
- * not an enclosing one, which is still named by its own rules (and is not given
- * a second placeholder) — `<h2 title="Docs"><a><svg/></a></h2>` keeps "Docs".
+ * A nested control's placeholder is no name for a heading around it, which is
+ * still named by its own `title` (`<h2 title="Docs"><a><svg/></a></h2>` keeps
+ * "Docs"); for a control around it, like any inserted label, it is content.
  *
  * Runs **after** [resolveIcons] and [applyAccessibility] (so an icon font has
  * already become emoji text and hidden subtrees are gone — neither should be
@@ -126,6 +132,9 @@ public fun Flow<SemanticEvent>.labelActionableElements(
     // Every heading is held too, until its first label — bounded by the one
     // heading, and released at its first text for the common one with text.
     val frames = ArrayDeque<NamedElement>()
+    // Whether a heading or cell role is promoted, read as simplifyHtml reads it.
+    val displays = CapturedDisplayReader()
+    val blockRoles = BlockRoleContext()
 
     suspend fun pass(event: SemanticEvent, level: Int) {
         if (level < 0) {
@@ -135,10 +144,7 @@ public fun Flow<SemanticEvent>.labelActionableElements(
         val frame = frames[level]
         when {
             frame.settled -> pass(event, level - 1)
-            event.isGraphicPlaceholder() -> {
-                frame.holdsPlaceholder = true
-                frame.buffer.add(event)
-            }
+            frame.kind != CONTROL && event.isGraphicPlaceholder() -> frame.buffer.add(event)
             event.rendersALabel() -> {
                 frame.settled = true
                 val held = frame.releasedBuffer()
@@ -151,13 +157,46 @@ public fun Flow<SemanticEvent>.labelActionableElements(
         }
     }
 
-    collect { event ->
-        if (event is Mark) {
-            val isControl = event.isControl(refMode)
-            if (isControl || event.isHeadingOrCell()) {
-                frames.addLast(NamedElement(event, actionable = isControl))
-                return@collect
+    // Hands the events of an unlabelled frame that has just closed on to the
+    // frame below — a cell's to the first unsettled one as held content that
+    // labels nothing, since the renderer moves a cell out of a link.
+    suspend fun release(closed: NamedElement) {
+        if (closed.settled) {
+            closed.buffer.forEach { pass(it, frames.lastIndex) }
+            return
+        }
+        val parent = frames.lastOrNull()
+        val ownName = closed.open.accessibleName()
+        when {
+            closed.kind == HEADING && ownName != null && parent?.namesHeadingsInside() == true -> {
+                // The control's aria-label names this heading, unless the
+                // control shows a label after all — then the heading's own does.
+                parent.deferred += DeferredName(parent.buffer.size, ownName)
+                closed.buffer.forEach { pass(it, frames.lastIndex) }
             }
+            closed.kind == CELL -> {
+                val events = withLabel(closed, svgMode, refMode)
+                val holder = frames.lastOrNull { !it.settled }
+                if (holder != null) holder.buffer += events else events.forEach { emit(it) }
+            }
+            else -> withLabel(closed, svgMode, refMode).forEach { pass(it, frames.lastIndex) }
+        }
+    }
+
+    collect { event ->
+        when (event) {
+            is Mark -> {
+                val kind = event.namedKind(refMode, blockRoles.open(event, displays.open(event)))
+                if (kind != null) {
+                    frames.addLast(NamedElement(event, kind))
+                    return@collect
+                }
+            }
+            is Unmark -> {
+                displays.close()
+                blockRoles.close()
+            }
+            is Text -> { /* no element */ }
         }
         val top = frames.lastOrNull()
         if (top == null) {
@@ -177,45 +216,33 @@ public fun Flow<SemanticEvent>.labelActionableElements(
         frames.removeLast()
         if (top.settled) {
             pass(event, frames.lastIndex)
-            return@collect
-        }
-        top.buffer.add(event)
-        val parent = frames.lastOrNull()
-        val ownName = top.open.accessibleName()
-        if (!top.actionable && ownName != null && parent != null && parent.namesHeadingsInside()) {
-            // The control's aria-label names this heading, unless the control
-            // shows a label after all — then the heading's own name does.
-            parent.deferred += DeferredName(parent.buffer.size, ownName)
-            top.buffer.forEach { pass(it, frames.lastIndex) }
         } else {
-            withLabel(top, svgMode, refMode).forEach { pass(it, frames.lastIndex) }
+            top.buffer.add(event)
+            release(top)
         }
     }
     // Elements unclosed at end-of-stream (synthetic edge): flush what we have,
     // innermost first so its events reach the enclosing frame's buffer.
     while (frames.isNotEmpty()) {
-        val top = frames.removeLast()
-        val held = if (top.settled) top.buffer else withLabel(top, svgMode, refMode)
-        held.forEach { pass(it, frames.lastIndex) }
+        release(frames.removeLast())
     }
 }
 
 /**
- * An open element this operator names — a control, or a heading or cell — and
+ * An open element this operator names — a control, a heading or a cell — and
  * what it has held back so far. Only a control is given the
  * [GRAPHIC_PLACEHOLDER_ALT] for a nameless graphic, or a name from a
  * descendant.
  */
-private class NamedElement(val open: Mark, val actionable: Boolean) {
+private class NamedElement(val open: Mark, val kind: NamedKind) {
     val buffer = mutableListOf<SemanticEvent>(open)
     var depth = 1 // nesting depth inside the element, 1 = its own open mark
     var settled = false // the element has shown a label: nothing left to hold
-    var holdsPlaceholder = false // a nested control's placeholder is held
     val deferred = mutableListOf<DeferredName>() // empty headings left to this control's aria-label
 
     /** Whether this is a control whose `aria-label` names an empty heading inside it. */
     fun namesHeadingsInside(): Boolean =
-        actionable && !settled && open["aria-label"]?.trim()?.isNotEmpty() == true
+        kind == CONTROL && !settled && open["aria-label"]?.trim()?.isNotEmpty() == true
 
     /** The buffer as released by a label of the element's own: every deferred heading named after all. */
     fun releasedBuffer(): List<SemanticEvent> = deferred
@@ -229,22 +256,32 @@ private class DeferredName(val index: Int, val name: String)
 private fun List<SemanticEvent>.inserting(index: Int, events: List<SemanticEvent>): List<SemanticEvent> =
     take(index) + events + drop(index)
 
-private val HEADING_OR_CELL_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6", "th", "td")
+/** What an element this operator names is, which decides the rules it is named by. */
+private enum class NamedKind { CONTROL, HEADING, CELL }
 
-/** The roles [simplifyHtml] promotes to a heading or a table header or cell. */
-private val HEADING_OR_CELL_ROLES = setOf("heading", "columnheader", "rowheader", "cell")
+private val HEADING_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
+private val CELL_TAGS = setOf("th", "td")
+
+/** The roles [simplifyHtml] promotes to a table header or cell. */
+private val CELL_ROLES = setOf("columnheader", "rowheader", "cell")
 
 /**
- * Whether this element renders as a heading, a table header or a cell, named
- * from its content: by its tag, unless a `presentation` role that holds has
- * [simplifyHtml] unwrap it, or by a heading or cell role on a generic
- * container — the only place [simplifyHtml] promotes one (on an `<li>` it
- * stays a list item, and a name written into it would read as the item's
- * text).
+ * What this element is to this operator, if anything: a heading or cell first —
+ * by its tag, unless a `presentation` role that holds has [simplifyHtml] unwrap
+ * it, or by a heading or cell role on a generic container where
+ * [BlockRoleContext] says simplify promotes it ([promotesBlockRole]; on an
+ * `<li>` the role stays a list item's, in a paragraph it is flattened into the
+ * text) — and only otherwise a control ([isControl]): a focusable heading
+ * carries a ref, yet renders as a heading.
  */
-private fun Mark.isHeadingOrCell(): Boolean =
-    if (name in HEADING_OR_CELL_TAGS) !hasPresentationalRole()
-    else explicitRole() in HEADING_OR_CELL_ROLES && isGenericContainer()
+private fun Mark.namedKind(refMode: RefMode, promotesBlockRole: Boolean): NamedKind? = when {
+    name in HEADING_TAGS && !hasPresentationalRole() -> HEADING
+    name in CELL_TAGS && !hasPresentationalRole() -> CELL
+    promotesBlockRole && explicitRole() == "heading" -> HEADING
+    promotesBlockRole && explicitRole() in CELL_ROLES -> CELL
+    isControl(refMode) -> CONTROL
+    else -> null
+}
 
 /** Elements whose whole point is to be activated by the reader. */
 private val ACTIONABLE_TAGS = setOf("a", "button", "summary")
@@ -348,8 +385,8 @@ private val NAME_ATTRIBUTES = listOf("aria-label", "title")
  * An element none of whose held events [rendersALabel] — the buffer is only
  * ever handed over here on that condition — with a label inserted where a name
  * or (for a control only) a vanishing graphic gives us something to say: as
- * the element's first child, or for a control wrapping an empty heading or
- * cell ([labelPosition]) as that one's first child.
+ * the element's first child, or, for a control's own name or placeholder, into
+ * an empty heading it wraps ([labelPosition]).
  */
 private fun withLabel(
     element: NamedElement,
@@ -358,18 +395,20 @@ private fun withLabel(
 ): List<SemanticEvent> {
     val buffer = element.buffer
     val open = element.open
-    val name = open.accessibleName() ?: if (element.actionable) buffer.descendantName() else null
+    val isControl = element.kind == CONTROL
+    val ownName = open.accessibleName()
+    val name = ownName ?: if (isControl) buffer.descendantName() else null
     val label = when {
         name != null -> listOf(Text(name))
-        element.actionable && !element.holdsPlaceholder &&
-                svgMode == SvgMode.RESOLVE && buffer.holdsAVanishingGraphic() -> listOf(
+        isControl && svgMode == SvgMode.RESOLVE && buffer.holdsAVanishingGraphic() -> listOf(
             Mark("img", isTagged = open.isTagged,
                 attributes = mapOf("alt" to GRAPHIC_PLACEHOLDER_ALT)),
             Unmark("img", isTagged = open.isTagged),
         )
         else -> return buffer
     }
-    val position = if (element.actionable) buffer.labelPosition(refMode) else 1
+    // A rule-2 name is no section title: it stays beside a heading.
+    val position = if (isControl && (ownName != null || name == null)) buffer.labelPosition(refMode) else 1
     // A heading left to this control's aria-label that is not the one taking
     // the label is named by its own name after all.
     val insertions = element.deferred
@@ -381,10 +420,13 @@ private fun withLabel(
 }
 
 /**
- * Where a control's label goes in its held events: into the first heading or
- * cell inside it, right after its open mark — a label beside it would leave the
+ * Where a control's label goes in its held events: into the first heading
+ * inside it, right after its open mark — a label beside it would leave the
  * heading a bare `#` — unless that one sits in a control nested in between,
- * whose content it is; else the control's own first child.
+ * whose content it is; else the control's own first child. Never into a cell,
+ * which the renderer moves out of the link. A heading *role* counts here even
+ * in running text, where nothing tells it apart any more: simplify unwraps it
+ * there, and the label is still the control's content.
  */
 private fun List<SemanticEvent>.labelPosition(refMode: RefMode): Int {
     val nestedControls = ArrayDeque<Boolean>() // per open mark inside, whether it is a control
@@ -392,8 +434,9 @@ private fun List<SemanticEvent>.labelPosition(refMode: RefMode): Int {
     for (index in 1 until size) {
         when (val event = this[index]) {
             is Mark -> {
-                if (openControls == 0 && event.isHeadingOrCell()) return index + 1
-                val isControl = event.isControl(refMode)
+                val kind = event.namedKind(refMode, promotesBlockRole = true)
+                if (openControls == 0 && kind == HEADING) return index + 1
+                val isControl = kind == CONTROL
                 if (isControl) openControls++
                 nestedControls.addLast(isControl)
             }
@@ -406,7 +449,8 @@ private fun List<SemanticEvent>.labelPosition(refMode: RefMode): Int {
 
 /**
  * Whether this is the [GRAPHIC_PLACEHOLDER_ALT] image inserted into a nested
- * control: it settles that control, but names no enclosing element.
+ * control: it settles that control and a control around it, but names no
+ * heading or cell around it.
  */
 private fun SemanticEvent.isGraphicPlaceholder(): Boolean =
     this is Mark && name == "img" && this["alt"] == GRAPHIC_PLACEHOLDER_ALT && "src" !in attributes
