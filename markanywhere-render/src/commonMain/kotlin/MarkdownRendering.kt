@@ -132,6 +132,9 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     // re-parsing as one (see closePendingInline and openInline).
     var lastChar = '\n'
     var closerChar: Char? = null
+    // lastChar and closerChar before the inline code span open now (code
+    // spans never nest), restored when the span turns out empty and is dropped.
+    var codeOpenedAfter: Pair<Char, Char?> = '\n' to null
 
     val eventBuffer = StringBuilder()
     var hasPendingNewline = false
@@ -1544,6 +1547,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                         // Inline code content is captured so the backtick fence
                         // length (and any space padding) can be chosen once the
                         // full content is known — see renderInlineCode.
+                        codeOpenedAfter = lastChar to closerChar
                         openLabelBuffer(before = '`')
                     }
                     blockStack.addLast(Code)
@@ -1558,11 +1562,13 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                     openInline(event.name, emphasisDelimiter(event.name)!!)
 
                 "a" -> {
+                    val openedAfter = lastChar to closerChar
                     openLabelBuffer(before = '[')
                     blockStack.addLast(
                         BlockFrame.Link(
                             href = event.attributes["href"] ?: "",
-                            attributes = event.attributes
+                            attributes = event.attributes,
+                            openedAfter = openedAfter
                         )
                     )
                 }
@@ -1692,7 +1698,15 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                             inPreCode = false
                         } else {
                             val content = labelBuffers.removeLast().toString()
-                            writeRaw(renderInlineCode(content))
+                            if (content.isEmpty()) {
+                                // An empty span has no Markdown form: a bare
+                                // double backtick opens a span that pairs with
+                                // a later one in the paragraph (issue #218).
+                                // Nothing is written, so what follows meets what
+                                // preceded it.
+                                lastChar = codeOpenedAfter.first
+                                closerChar = codeOpenedAfter.second
+                            } else writeRaw(renderInlineCode(content))
                         }
                     }
 
@@ -1724,8 +1738,23 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                             ensureLineStart()
                             lastBlock = BLOCK_TAG
                         } else {
-                            val label = takeLabel(link)
-                            writeRaw("[$label](${link.href})")
+                            val label = takeLabel(link).ifEmpty {
+                                // An empty label leaves nothing to click, so the
+                                // href stands in for it, as a browser shows it
+                                // for an autolink (issue #218). An href-less one
+                                // is nothing at all.
+                                if (link.href.isEmpty()) "" else {
+                                    val context = textContext()
+                                    if (context == TEXT_VERBATIM) link.href
+                                    else escapeAltText(link.href, entities = context == TEXT_RAW_OR_MARKDOWN)
+                                }
+                            }
+                            if (label.isNotEmpty() || link.href.isNotEmpty()) {
+                                writeRaw("[$label](${link.href})")
+                            } else {
+                                lastChar = link.openedAfter.first
+                                closerChar = link.openedAfter.second
+                            }
                         }
                     }
 
@@ -2035,6 +2064,9 @@ private sealed interface BlockFrame {
     class Link(
         val href: String,
         val attributes: Map<String, String>,
+        // lastChar and closerChar before its `[`, restored when nothing is
+        // written for it (an empty link with no href).
+        val openedAfter: Pair<Char, Char?> = '\n' to null,
         var rawMode: Boolean = false,
         // Spilled inline on a heading's line (see spillActiveLinks), so its
         // `</a>` closes there too instead of as a block-level tag.
@@ -2212,8 +2244,13 @@ public val MARKDOWN_NATIVE_MARK_NAMES: Set<String> = setOf(
 // side when the content would otherwise be misread on re-parse — it begins or
 // ends with a backtick, or it is space-padded around non-space content (the
 // parser strips that one leading/trailing space back out). Content that is
-// empty or entirely spaces needs no padding.
-private fun renderInlineCode(content: String): String {
+// empty or entirely spaces needs no padding. A line ending is written as a
+// space: inline code cannot span a line on re-parse (`flushInline`), and GFM
+// reads a line ending in a code span as a space anyway.
+private fun renderInlineCode(code: String): String {
+    val content = if ('\n' in code || '\r' in code) {
+        code.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ')
+    } else code
     var maxRun = 0
     var run = 0
     for (c in content) {

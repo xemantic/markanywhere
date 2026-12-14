@@ -644,6 +644,42 @@ class InlineSyntaxEscapingRoundTripTest {
     }
 
     @Test
+    fun `should drop an empty code span instead of a double backtick that pairs later`() = runTest {
+        // given — a bare `` would turn the text up to the later `` into code (#218)
+        val events = semanticEvents { "p" { +"a "; "code" { }; +" b "; "code" { +"`" }; +" c" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs "a  b `` ` `` c"
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should round-trip inline code holding only whitespace`() = runTest {
+        // given — whitespace is content of a code span (GFM strips nothing from
+        // an all-space span), unlike an emphasis span
+        val events = semanticEvents { "p" { +"a "; "code" { +"  " }; +" b "; "code" { +"\n" }; +" c" } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs "a `  ` b ` ` c"
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
+    fun `should label an empty link with its href`() = runTest {
+        // given — nothing to click in `[](/x)` (#218)
+        val events = semanticEvents {
+            "p" { +"a "; "a"("href" to "/x") { }; +" b "; "a"("href" to "https://e.com/a_b*c*") { } }
+        }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs """a [/x](/x) b [https://e.com/a_b\*c*](https://e.com/a_b*c*)"""
+        assertMarkdownFixpoint(markdown)
+    }
+
+    @Test
     fun `should escape a dollar before a char written escaped`() = runTest {
         // given — `$\<` would open math
         val events = semanticEvents { "p" { +$$"price $<10 or $^x" } }

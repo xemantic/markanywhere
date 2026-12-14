@@ -951,6 +951,135 @@ class MarkdownRenderingTest {
     }
 
     @Test
+    fun `should write a line break in inline code as a space`() = runTest {
+        // given — inline code cannot span a line on re-parse, and GFM reads a
+        // line ending in a code span as a space anyway
+        val flow = semanticEvents {
+            "p" {
+                +"a "
+                "code" { +"x\ny" }
+                +" "
+                "code" { +"\n" }
+                +" b"
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "a `x y` ` ` b"
+    }
+
+    @Test
+    fun `should drop an empty inline code span`() = runTest {
+        // given — a bare double backtick would open a code span that pairs
+        // with a later double backtick in the paragraph (issue #218)
+        val flow = semanticEvents {
+            "p" {
+                +"a "
+                "code" { }
+                +" b"
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "a  b"
+    }
+
+    @Test
+    fun `should keep a closer apart from the next opener across a dropped code span`() = runTest {
+        // given — with the code span gone, the second strong directly follows
+        // the first one's closer
+        val flow = semanticEvents {
+            "p" {
+                "strong" { +"a" }
+                "code" { }
+                "em" { "strong" { +"b" } }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "**a**<em>**b**</em>"
+    }
+
+    @Test
+    fun `should label an empty link with its href`() = runTest {
+        // given — `[](/x)` would leave nothing to click (issue #218)
+        val flow = semanticEvents {
+            "p" {
+                +"a "
+                "a"("href" to "/x") { }
+                +" b"
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "a [/x](/x) b"
+    }
+
+    @Test
+    fun `should escape an href used as the label of an empty link`() = runTest {
+        // given
+        val flow = semanticEvents {
+            "p" {
+                "a"("href" to "https://example.com/*a*") { }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """[https://example.com/\*a*](https://example.com/*a*)"""
+    }
+
+    @Test
+    fun `should drop an empty link with no href`() = runTest {
+        // given
+        val flow = semanticEvents {
+            "p" {
+                +"a "
+                "a" { }
+                +" b"
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "a  b"
+    }
+
+    @Test
+    fun `should keep a closer apart from the next opener across a dropped link`() = runTest {
+        // given
+        val flow = semanticEvents {
+            "p" {
+                "strong" { +"a" }
+                "a" { }
+                "em" { "strong" { +"b" } }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "**a**<em>**b**</em>"
+    }
+
+    @Test
     fun `should render highlight mark`() = runTest {
         // given
         val flow = semanticEvents {
