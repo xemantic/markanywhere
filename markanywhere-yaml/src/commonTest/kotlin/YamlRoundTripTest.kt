@@ -684,6 +684,20 @@ class YamlRoundTripTest {
         """.trimIndent()
     }
 
+    @Test
+    fun `should round-trip an entry after as many lines ahead of an indented root as are held`() = runTest {
+        // given — 8 lines, the most held; the readers read
+        // `{k1: null, …, k8: null, a: 1}`, as they do the rendering
+        val source = (1..8).joinToString("") { "  ? k$it\n" } + "  a: 1\n"
+
+        // when
+        val rendered = flowOf(source).parseYaml().renderYaml()
+
+        // then — written relative to the root, the entry stays below it
+        rendered sameAs (1..8).joinToString("") { "? k$it\n" } + "a: 1\n"
+        eventsOf(rendered) sameAs eventsOf(source)
+    }
+
     /**
      * The lines outside the subset ahead of the first entry of an indented
      * root are held to be written relative to the root, but only a few of

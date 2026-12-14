@@ -700,9 +700,10 @@ class EnsureFrontmatterTitleTest {
     }
 
     @Test
-    fun `should keep a nested title entry beside a usable title variant`() = runTest {
-        // given — the variant is what wrapInHtmlDocument reads, but keeping a
-        // single title entry would delete the localized titles
+    fun `should drop a title variant a nested title entry beats`() = runTest {
+        // given — a case-sensitive reader (Jekyll) reads `title`, the
+        // localized titles, whatever variant follows it, and so does
+        // wrapInHtmlDocument, as it does a title kept as source
         val input = semanticEvents {
             "frontmatter" {
                 "entry"("key" to "title") {
@@ -725,7 +726,6 @@ class EnsureFrontmatterTitleTest {
                     "entry"("key" to "en") { +"Hello" }
                     "entry"("key" to "de") { +"Hallo" }
                 }
-                "entry"("key" to "Title") { +"Hello" }
             }
             "h1" { +"Heading" }
         }
@@ -1103,12 +1103,15 @@ class EnsureFrontmatterTitleTest {
         // given — readers keep the last of duplicate keys: `v2 b` here, and
         // `B` in the second, so only the earliest kept title entry may move
         // into the dropped first slot — moving the read one would put it
-        // ahead of the others
+        // ahead of the others; the nested variant is a key of its own to a
+        // case-sensitive reader, so no duplicate supersedes it
         val keptAsSource = semanticEvents {
             "frontmatter" {
                 "entry"("key" to "title") { +"A" }
                 +"? x\n"
-                "entry"("key" to "title", "type" to "verbatim") { +" \"v1\n  a\"\n" }
+                "entry"("key" to "Title") {
+                    "entry"("key" to "en") { +"N" }
+                }
                 "entry"("key" to "title", "type" to "verbatim") { +" \"v2\n  b\"\n" }
             }
             "h1" { +"Heading" }
@@ -1117,7 +1120,7 @@ class EnsureFrontmatterTitleTest {
             "frontmatter" {
                 "entry"("key" to "title") { +"A" }
                 +"? x\n"
-                "entry"("key" to "title") {
+                "entry"("key" to "Title") {
                     "entry"("key" to "en") { +"N" }
                 }
                 "entry"("key" to "title") { +"B" }
@@ -1132,7 +1135,9 @@ class EnsureFrontmatterTitleTest {
         // then
         keptAsSourceOutput sameAs semanticEvents {
             "frontmatter" {
-                "entry"("key" to "title", "type" to "verbatim") { +" \"v1\n  a\"\n" }
+                "entry"("key" to "Title") {
+                    "entry"("key" to "en") { +"N" }
+                }
                 +"? x\n"
                 "entry"("key" to "title", "type" to "verbatim") { +" \"v2\n  b\"\n" }
             }
@@ -1140,7 +1145,7 @@ class EnsureFrontmatterTitleTest {
         }
         scalarLastOutput sameAs semanticEvents {
             "frontmatter" {
-                "entry"("key" to "title") {
+                "entry"("key" to "Title") {
                     "entry"("key" to "en") { +"N" }
                 }
                 +"? x\n"
@@ -1275,6 +1280,78 @@ class EnsureFrontmatterTitleTest {
                 "entry"("key" to "author") { +"Alice" }
                 "entry"("key" to "title") {
                     "entry"("key" to "en") { +"Hello" }
+                }
+            }
+            "h1" { +"Heading" }
+        }
+    }
+
+    @Test
+    fun `should drop an unreadable title entry a later duplicate supersedes`() = runTest {
+        // given — `title: A\ntitle: "v1\n  a"\ntitle: B` and the same with a
+        // mapping in the middle: the readers read `B`, and keeping the
+        // superseded entry beside it would be a duplicate key js-yaml rejects
+        val keptAsSource = semanticEvents {
+            "frontmatter" {
+                "entry"("key" to "title") { +"A" }
+                "entry"("key" to "title", "type" to "verbatim") { +" \"v1\n  a\"\n" }
+                "entry"("key" to "author") { +"Alice" }
+                "entry"("key" to "title") { +"B" }
+            }
+            "h1" { +"Heading" }
+        }
+        val nested = semanticEvents {
+            "frontmatter" {
+                "entry"("key" to "title") { +"A" }
+                "entry"("key" to "title") {
+                    "entry"("key" to "en") { +"N" }
+                }
+                "entry"("key" to "author") { +"Alice" }
+                "entry"("key" to "title") { +"B" }
+            }
+            "h1" { +"Heading" }
+        }
+
+        // when
+        val keptAsSourceOutput = keptAsSource.ensureFrontmatterTitle()
+        val nestedOutput = nested.ensureFrontmatterTitle()
+
+        // then
+        val expected = semanticEvents {
+            "frontmatter" {
+                "entry"("key" to "author") { +"Alice" }
+                "entry"("key" to "title") { +"B" }
+            }
+            "h1" { +"Heading" }
+        }
+        keptAsSourceOutput sameAs expected
+        nestedOutput sameAs expected
+    }
+
+    @Test
+    fun `should drop a usable title entry a later nested one supersedes`() = runTest {
+        // given — `title: A\ntitle:\n  en: N`: a later-wins reader reads the
+        // mapping, so does wrapInHtmlDocument read no title
+        val input = semanticEvents {
+            "frontmatter" {
+                "entry"("key" to "title") { +"A" }
+                "entry"("key" to "author") { +"Alice" }
+                "entry"("key" to "title") {
+                    "entry"("key" to "en") { +"N" }
+                }
+            }
+            "h1" { +"Heading" }
+        }
+
+        // when
+        val output = input.ensureFrontmatterTitle()
+
+        // then — the nested value is content, so no title is derived
+        output sameAs semanticEvents {
+            "frontmatter" {
+                "entry"("key" to "author") { +"Alice" }
+                "entry"("key" to "title") {
+                    "entry"("key" to "en") { +"N" }
                 }
             }
             "h1" { +"Heading" }

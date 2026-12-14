@@ -627,6 +627,35 @@ class WrapInHtmlDocumentTest {
     }
 
     @Test
+    fun `should read no value of a key whose later duplicate holds a nested structure`() = runTest {
+        // given — `title: A` then `title: {en: N}`: a later-wins reader
+        // reads the mapping, which is no title
+        val document = flowOf(
+            """
+            ---
+            title: A
+            author: Alice
+            title:
+              en: N
+            ---
+            """.trimIndent()
+        )
+
+        // when
+        val output = document.parse().wrapInHtmlDocument()
+
+        // then
+        output sameAs semanticEvents {
+            "html" {
+                "head" {
+                    "meta"("name" to "author", "content" to "Alice") { }
+                }
+                "body" { }
+            }
+        }
+    }
+
+    @Test
     fun `should resolve a key kept as source among duplicates as any other`() = runTest {
         // given — the lowercase spelling, kept as source, beats a later
         // variant for a case-sensitive reader (Jekyll); a later usable
