@@ -16,11 +16,14 @@
 
 package com.xemantic.markanywhere.parse
 
+import com.xemantic.kotlin.test.sameAs
 import com.xemantic.kotlin.test.text.chunkedRandomly
 import com.xemantic.markanywhere.flow.mergeAdjacentText
 import com.xemantic.markanywhere.flow.semanticEvents
+import com.xemantic.markanywhere.render.renderMarkdown
 import com.xemantic.markanywhere.test.sameAs
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
@@ -171,6 +174,123 @@ class EmphasisFlankingTest {
                 +"foo"
                 "strong" { +"€5" }
                 +"bar"
+            }
+        }
+    }
+
+    // --- #221: a run right after a `!` (held for an image `![`) ---
+    // `!` is ASCII punctuation, so a `*` between it and punctuation (`\`, `[`)
+    // is left-flanking; the flanking check must see the `!`, not the char
+    // before it.
+
+    @Test
+    fun `should open em between an exclamation mark and an escape`() = runTest {
+        // given
+        val textFlow = """New!*\\d*""".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                +"New!"
+                "em" { +"\\d" }
+            }
+        }
+    }
+
+    @Test
+    fun `should round-trip em starting with a backslash after an exclamation mark`() = runTest {
+        // given
+        val events = semanticEvents {
+            "p" {
+                +"New!"
+                "em" { +"\\d" }
+            }
+        }
+
+        // when
+        val once = events.renderMarkdown()
+        val twice = flowOf(once).parse().renderMarkdown()
+        val thrice = flowOf(twice).parse().renderMarkdown()
+
+        // then
+        once sameAs """New!*\\d*"""
+        flowOf(once).parse().mergeAdjacentText() sameAs events
+        twice sameAs once
+        thrice sameAs twice
+    }
+
+    @Test
+    fun `should open em between an exclamation mark and a link`() = runTest {
+        // given
+        val textFlow = "x!*[y](u)*".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                +"x!"
+                "em" { "a"("href" to "u") { +"y" } }
+            }
+        }
+    }
+
+    @Test
+    fun `should open strong between an exclamation mark and a link`() = runTest {
+        // given
+        val textFlow = "x!**[y](u)**".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                +"x!"
+                "strong" { "a"("href" to "u") { +"y" } }
+            }
+        }
+    }
+
+    @Test
+    fun `should round-trip strong around a link after an exclamation mark`() = runTest {
+        // given
+        val events = semanticEvents {
+            "p" {
+                +"x!"
+                "strong" { "a"("href" to "u") { +"y" } }
+            }
+        }
+
+        // when
+        val once = events.renderMarkdown()
+        val twice = flowOf(once).parse().renderMarkdown()
+        val thrice = flowOf(twice).parse().renderMarkdown()
+
+        // then
+        once sameAs "x!**[y](u)**"
+        flowOf(once).parse().mergeAdjacentText() sameAs events
+        twice sameAs once
+        thrice sameAs twice
+    }
+
+    @Test
+    fun `should open em between a dollar sign and a link`() = runTest {
+        // given
+        val textFlow = "x$*[y](u)*".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                +"x$"
+                "em" { "a"("href" to "u") { +"y" } }
             }
         }
     }
