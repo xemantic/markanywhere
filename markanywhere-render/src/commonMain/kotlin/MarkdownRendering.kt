@@ -960,7 +960,10 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
             // whitespace; the stack walk is skipped otherwise.
             val needsContext = freshBlockLine || atLineStart || lineStartDigits ||
                 rawPart.any { it in INLINE_SYNTAX_CHARS || it in BRACKET_SYNTAX_CHARS } ||
-                (rawPart.lastOrNull()?.isFlankWhitespace() == true)
+                (rawPart.lastOrNull()?.isFlankWhitespace() == true) ||
+                // A `#` run ending heading text, which escapeClosingSequence
+                // escapes by the context.
+                rawPart.endsWith('#')
             val context = if (needsContext) textContext() else TEXT_MARKDOWN
             val partNext = if (i == rawParts.lastIndex) next else '\n'
             val part = escapeClosingSequence(rawPart, escapeInlineText(rawPart, partNext, context), partNext, context)

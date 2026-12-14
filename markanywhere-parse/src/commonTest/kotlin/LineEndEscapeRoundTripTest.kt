@@ -104,6 +104,89 @@ class LineEndEscapeRoundTripTest {
     }
 
     @Test
+    fun `should keep a hash run ending a heading in a raw section in a list item verbatim`() = runTest {
+        // given — an html block in a list item is read back raw
+        val events = semanticEvents {
+            "ul" {
+                "li" {
+                    tag("section") { "h3" { +"Issue #" } }
+                }
+            }
+        }
+
+        // when
+        val renderings = renderThreeTimes(events)
+
+        // then
+        renderings.assertFixpoint(
+            """
+
+                - <section>
+
+                  ### Issue #
+
+                  </section>
+            """.trimIndent()
+        )
+    }
+
+    @Test
+    fun `should keep a hash run ending a heading in a raw div in a list item verbatim`() = runTest {
+        // given
+        val events = semanticEvents {
+            "ul" {
+                "li" {
+                    tag("div") { "h3" { +"Issue #" } }
+                }
+            }
+        }
+
+        // when
+        val renderings = renderThreeTimes(events)
+
+        // then — the blank line after the opening tag is lost on re-parse,
+        // as on main; the heading text stays verbatim throughout
+        renderings[0] sameAs """
+            - <div>
+
+              ### Issue #
+              </div>
+        """.trimIndent()
+        renderings[1] sameAs """
+            - <div>
+              ### Issue #
+              </div>
+        """.trimIndent()
+        renderings[2] sameAs renderings[1]
+    }
+
+    @Test
+    fun `should keep a hash run ending a heading in custom markup verbatim`() = runTest {
+        // given
+        val events = semanticEvents {
+            tag("x:think") { "h3" { +"Issue #" } }
+        }
+
+        // when
+        val renderings = renderThreeTimes(events)
+
+        // then — the custom markup's lines collapse pass by pass, as on main;
+        // the heading text stays verbatim throughout
+        renderings[0] sameAs """
+            <x:think>
+
+            ### Issue #
+            </x:think>
+        """.trimIndent()
+        renderings[1] sameAs """
+            <x:think>
+            ### Issue #
+            </x:think>
+        """.trimIndent()
+        renderings[2] sameAs "<x:think>### Issue #</x:think>"
+    }
+
+    @Test
     fun `should separate two paragraphs in a list item`() = runTest {
         // given
         val events = semanticEvents {

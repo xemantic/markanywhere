@@ -2930,7 +2930,8 @@ private class ParserState(
      * Resolve a `\` left pending in [escaped] at the end of a line's content
      * as escaping nothing: like the `escaped` branch of [processInlineCharImpl]
      * before a non-punctuation char, it first writes what the `\` held — an
-     * in-flight entity ref, a delimiter run ([ESCAPE_HELD_RUNS]) — as literal
+     * in-flight entity ref, a delimiter run ([ESCAPE_HELD_RUNS], or a
+     * toggle run before an emphasis run, `~~*`) — as literal
      * text, then the `\` itself, so the text keeps its source order. Open
      * spans stay open around it, for [flushInline] to close.
      */
@@ -2938,7 +2939,7 @@ private class ParserState(
         escaped = false
         if (inEntityRef) abortEntityRef()
         val run = inlineBuffer.toString()
-        if (run in ESCAPE_HELD_RUNS) {
+        if (run in ESCAPE_HELD_RUNS || inlineBuffer.isToggleThenEmphasisRun()) {
             inlineBuffer.clear()
             +run
         }

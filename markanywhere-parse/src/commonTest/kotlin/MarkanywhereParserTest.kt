@@ -16,6 +16,7 @@
 
 package com.xemantic.markanywhere.parse
 
+import com.xemantic.kotlin.core.text.unaryPlus
 import com.xemantic.kotlin.test.text.chunkedRandomly
 import com.xemantic.markanywhere.flow.mergeAdjacentText
 import com.xemantic.markanywhere.flow.semanticEvents
@@ -1529,6 +1530,47 @@ class MarkanywhereParserTest {
                     "tr" {
                         "th" { +"a ~~\\" }
                         "th" { +"b\\" }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should keep a toggle and emphasis run before a backslash ending a heading in source order`() = runTest {
+        // given — the `\` holds the run, and escapes nothing at the line end
+        val textFlow = buildString {
+            +"# a ~~*\\\n"
+            +"# a ==**\\\n"
+            +"# a ~~***\\\n"
+        }.chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "h1" { +"a ~~*\\" }
+            "h1" { +"a ==**\\" }
+            "h1" { +"a ~~***\\" }
+        }
+    }
+
+    @Test
+    fun `should keep a toggle and emphasis run before a backslash ending a table cell in source order`() = runTest {
+        // given
+        val textFlow = "| a ~~*\\ | b ==**\\ |\n| - | - |\n".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "table" {
+                "thead" {
+                    "tr" {
+                        "th" { +"a ~~*\\" }
+                        "th" { +"b ==**\\" }
                     }
                 }
             }
