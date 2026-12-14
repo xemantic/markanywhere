@@ -381,4 +381,38 @@ class FencedCodeInfoStringTest {
         """.trimIndent()
     }
 
+    @Test
+    fun `should keep a language starting with a tilde apart from a tilde fence`() = runTest {
+        // given — the backtick in the info string selects a tilde fence, which
+        //   would absorb the language's leading tilde without a space between
+        //   them (a language starting with a backtick never meets a backtick
+        //   fence: the backtick selects the tilde fence)
+        val markdown = buildString {
+            +"~~~ ~a ` b\n"
+            +"x\n"
+            +"~~~"
+        }
+
+        // when
+        val once = flowOf(markdown).parse().renderMarkdown()
+        val twice = flowOf(once).parse().renderMarkdown()
+        val thrice = flowOf(twice).parse().renderMarkdown()
+
+        // then
+        once sameAs buildString {
+            +"~~~~ ~a ` b\n"
+            +"x\n"
+            +"~~~~"
+        }
+        twice sameAs once
+        thrice sameAs twice
+        flowOf(once).parse().mergeAdjacentText() sameAs semanticEvents {
+            "pre" {
+                "code"("class" to "language-~a", "data-info" to "` b") {
+                    +"x\n"
+                }
+            }
+        }
+    }
+
 }

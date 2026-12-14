@@ -1543,6 +1543,9 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                         // re-parse, escapes its list item / blockquote.
                         if (atLineStart) out(buildPrefix(consumeMarker = false))
                         out(preCodeFence)
+                        // A language starting with the fence char would
+                        // lengthen the fence; the parser trims the space.
+                        if (info.startsWith(preCodeFence[0])) out(" ")
                         out(info)
                         ensureLineStart()
                         inPreCode = true
