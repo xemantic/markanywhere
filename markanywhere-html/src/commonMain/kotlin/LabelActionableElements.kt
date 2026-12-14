@@ -266,10 +266,11 @@ internal fun Mark.isControl(refMode: RefMode): Boolean {
  * or an interactive [INTERACTIVE_NAME_FROM_CONTENT_ROLES] role — as opposed to
  * one the capture merely found actionable ([isControl] also counts a bare
  * ref-bearing generic, which may be a fragment of a word: `US` + `$5`). An
- * `<a>` without `href` is a placeholder, which says nothing by its tag.
+ * `<a>` says so only where it stays a link ([isKeptAsLink]): a placeholder
+ * says nothing by its tag.
  */
 internal fun Mark.isDeclaredControl(): Boolean =
-    (name in ACTIONABLE_TAGS && (name != "a" || isHyperlink())) ||
+    (name in ACTIONABLE_TAGS && (name != "a" || isKeptAsLink())) ||
         (mayHoldItsName() && explicitRole() in INTERACTIVE_NAME_FROM_CONTENT_ROLES)
 
 private fun Mark.mayHoldItsName(): Boolean =

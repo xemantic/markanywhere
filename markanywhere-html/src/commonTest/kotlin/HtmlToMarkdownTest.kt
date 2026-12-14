@@ -1957,6 +1957,51 @@ class HtmlToMarkdownTest {
     }
 
     @Test
+    fun `should separate adjacent scripted links without href`() = runTest {
+        // given — issue #205: an `<a>` without `href` carrying a ref stays a
+        // link, so two of them are distinct things to follow
+        val page = semanticEvents(tagged = true) {
+            "p"(AccessibilityAnnotations.DISPLAY to "block") {
+                "a"(AccessibilityAnnotations.REF to "1", AccessibilityAnnotations.DISPLAY to "inline") { +"Prev" }
+                "a"(AccessibilityAnnotations.REF to "2", AccessibilityAnnotations.DISPLAY to "inline") { +"Next" }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs "[Prev](ref:1:) [Next](ref:2:)"
+    }
+
+    @Test
+    fun `should break paragraphs inside a block custom element whose name keeps its case`() = runTest {
+        // given — issue #205: the catch-all unwraps `My-Card` like any element
+        // nobody classified, so the boxes inside it still stack
+        val page = semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                +"Intro"
+                "My-Card"(AccessibilityAnnotations.DISPLAY to "block") {
+                    "div"(AccessibilityAnnotations.DISPLAY to "block") { +"A" }
+                    "div"(AccessibilityAnnotations.DISPLAY to "block") { +"B" }
+                }
+            }
+        }
+
+        // when
+        val markdown = page.transformHtmlToMarkdown().renderMarkdown()
+
+        // then
+        markdown sameAs """
+            Intro
+
+            A
+
+            B
+        """.trimIndent()
+    }
+
+    @Test
     fun `should separate an element with the img role from the text before it`() = runTest {
         // given — issue #169: the generic element becomes a Markdown image
         val page = semanticEvents(tagged = true) {

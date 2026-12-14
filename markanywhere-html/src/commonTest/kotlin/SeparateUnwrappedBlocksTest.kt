@@ -693,6 +693,30 @@ class SeparateUnwrappedBlocksTest {
     }
 
     @Test
+    fun `should separate adjacent ref-bearing anchors without href acting as buttons`() = runTest {
+        // given — issue #205: simplifyHtml keeps a ref-bearing `<a>` without
+        // `href` as a link, which is always separated from an adjacent one
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a"("role" to "button", AccessibilityAnnotations.REF to "1", AccessibilityAnnotations.DISPLAY to "inline") { +"Hel" }
+                "a"("role" to "button", AccessibilityAnnotations.REF to "2", AccessibilityAnnotations.DISPLAY to "inline") { +"lo" }
+            }
+        }
+
+        // when
+        val output = input.separateUnwrappedBlocks()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "p" {
+                "a"("role" to "button", AccessibilityAnnotations.REF to "1", AccessibilityAnnotations.DISPLAY to "inline") { +"Hel" }
+                +" "
+                "a"("role" to "button", AccessibilityAnnotations.REF to "2", AccessibilityAnnotations.DISPLAY to "inline") { +"lo" }
+            }
+        }
+    }
+
+    @Test
     fun `should separate adjacent uncaptured controls whose display is not known`() = runTest {
         // given — without a capture nothing says the controls sit flush in the
         // text flow, so they stay apart (a web component tab strip)

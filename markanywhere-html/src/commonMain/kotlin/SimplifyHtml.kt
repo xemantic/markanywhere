@@ -923,13 +923,16 @@ internal fun SemanticEvent.Mark.isGenericContainer(): Boolean =
     name in UNWRAPPED_TAGS || name.isCustomElementName()
 
 /**
- * Whether this is an inline element [simplifyHtml] keeps as a tag of its own
- * (`strong`, `abbr`, `time`, …) — inline by the UA stylesheet and no generic
- * wrapper, which it unwraps — so it stays inline content whatever display the
- * page gave it (Bootstrap's `.d-block`).
+ * Whether this is an inline element [simplifyHtml] is taken to keep as a tag
+ * of its own (`strong`, `abbr`, `time`, …), which stays inline content
+ * whatever display the page gave it (Bootstrap's `.d-block`): inline by the UA
+ * stylesheet, and neither a generic wrapper nor any hyphenated name (a custom
+ * element, also one the parser keeps cased, `My-Card`), which it unwraps. An
+ * approximation of its keep sets: it also unwraps a few such names (`bdi`,
+ * `nobr`, an `<a>` that is not [isKeptAsLink]).
  */
 internal fun SemanticEvent.Mark.isKeptInlineElement(): Boolean =
-    isInlineLevel(name) && !isGenericContainer()
+    isInlineLevel(name) && !isGenericContainer() && '-' !in name
 
 /**
  * Whether this is a generic element with the `img` role, which [simplifyHtml]
@@ -1021,6 +1024,14 @@ internal fun Map<String, String>.carriesContentAttribute(): Boolean =
  * document and is a real, if useless, link.
  */
 internal fun SemanticEvent.Mark.isHyperlink(): Boolean = "href" in attributes
+
+/**
+ * Whether this `<a>` comes out of [simplifyHtml] as a link: a hyperlink, or a
+ * placeholder the capture found actionable, whose ref the pipeline keeps and
+ * folds into its destination (`[more](ref:5:)`).
+ */
+internal fun SemanticEvent.Mark.isKeptAsLink(): Boolean =
+    name == "a" && (isHyperlink() || AccessibilityAnnotations.REF in attributes)
 
 /**
  * Whether this placeholder `<a>` is a named-anchor target: fragment navigation

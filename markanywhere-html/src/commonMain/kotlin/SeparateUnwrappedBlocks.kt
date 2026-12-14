@@ -121,8 +121,8 @@ import kotlinx.coroutines.flow.flow
  * be half a word, `US` + `$5`), and nothing renders two of them flush against
  * each other on purpose — they would read as one. Unless the capture shows
  * both in the inline text flow (a recorded `inline`/`contents` display) and
- * neither is a link (`<a href>` or `role=link`), though: such controls may be one
- * word a page made a tap target per syllable
+ * neither is a link (`role=link`, or an `<a>` [simplifyHtml] keeps as one),
+ * though: such controls may be one word a page made a tap target per syllable
  * (`<span role=button>Hel</span><span role=button>lo</span>`, #141). Links
  * are always separated — a per-syllable `<a>` is split, the price of the
  * masthead links whose gap is a CSS margin.
@@ -388,7 +388,7 @@ public fun Flow<SemanticEvent>.separateUnwrappedBlocks(): Flow<SemanticEvent> = 
                     // other control unless the capture shows it in the inline
                     // text flow — an unrecorded or UA-default display says
                     // nothing about that, so it keeps the separator.
-                    distinct = (event.name == "a" && event.isHyperlink()) || event.explicitRole() == "link" ||
+                    distinct = event.isKeptAsLink() || event.explicitRole() == "link" ||
                         !display.isCapturedInlineFlow()
                 ) else null
                 if (preserveDepth == 0) {
