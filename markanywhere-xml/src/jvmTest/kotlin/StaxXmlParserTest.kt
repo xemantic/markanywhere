@@ -134,7 +134,7 @@ class StaxXmlParserTest : XmlParserTest() {
     }
 
     @Test
-    fun `should report text only once the markup after it begins`() = runTest(timeout = 30.seconds) {
+    fun `DIVERGENCE - should report text only once the markup after it begins`() = runTest(timeout = 30.seconds) {
         // given — text which may yet continue, followed by markup only once
         // released (MarkanywhereXmlParser reports it at the chunk end)
         val more = CompletableDeferred<Unit>()

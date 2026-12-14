@@ -754,7 +754,9 @@ abstract class XmlParserTest {
             "junk",
             "junk<!-- c -->",
             "]",
+            "]]",
             "&#32;",
+            "&amp;",
             "<![CDATA[x]]>",
             "<![CDATA[ ]]>",
             "<![CDATA[]]>"
@@ -764,12 +766,10 @@ abstract class XmlParserTest {
             // when
             val events = parse("$prolog<!DOCTYPE a [<!ENTITY x 'y'>]><a>text</a>").toList()
 
-            // then
-            events should {
-                have(markNames().isEmpty())
-                have("text" !in textContent())
-                have(isBalanced())
-            }
+            // then — the prolog in each assertion names the failing case
+            assert(prolog.isNotEmpty() && events.markNames().isEmpty())
+            assert(prolog.isNotEmpty() && "text" !in events.textContent())
+            assert(prolog.isNotEmpty() && events.isBalanced())
         }
     }
 

@@ -90,6 +90,10 @@ import kotlinx.coroutines.flow.flowOf
  * cut short in its text). With DTD support off it does not check the
  * internal subset either, so a `]` inside one of its literals makes it
  * report nothing at all, where [MarkanywhereXmlParser] reads the document.
+ * Both stop at a DOCTYPE after any character data, though — text which is
+ * no whitespace, a reference or a CDATA section — so a document with a
+ * preface (`Here it is: <!DOCTYPE a><a>…</a>`, or an answer fenced in
+ * Markdown) yields only the preface.
  *
  * ## Encoding
  *
