@@ -139,6 +139,19 @@ Normal **Markdown** content inside the card.
 
 → `Mark("myapp:card", isTagged=true, attributes={"title": "Getting started"})` … content events … `Unmark("myapp:card", isTagged=true)`
 
+### Fenced code info string (`data-info`)
+
+The first word of a fenced code block's info string becomes the `language-…` class of the `code` mark, as in GFM.
+The rest of the info string is kept verbatim (trimmed, with backslash escapes and character references decoded) as the `data-info` attribute, uninterpreted, so a downstream transform can read it and the Markdown renderer writes it back:
+
+````markdown
+```kotlin title="Hello.kt"
+fun main() {}
+```
+````
+
+→ `Mark("code", attributes={"class": "language-kotlin", "data-info": "title=\"Hello.kt\""})` … content … `Unmark("code")`
+
 ## Divergences from GFM
 
 `markanywhere-parse` is a streaming parser whose primary use case is rendering

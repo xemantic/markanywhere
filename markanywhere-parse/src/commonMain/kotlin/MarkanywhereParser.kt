@@ -342,14 +342,27 @@ private fun parseListMarker(line: String): ListMarker? {
 /**
  * Parsed opening fence of a GFM fenced code block (§4.5).
  * [language] is the first whitespace-delimited token of the info string (or null
- * if the info string is empty/whitespace-only).
+ * if the info string is empty/whitespace-only); [info] is the rest of the info
+ * string after it, trimmed (or null if there is none), kept uninterpreted.
  */
 private data class FenceOpen(
     val marker: Char,        // '`' or '~'
     val length: Int,         // count of marker chars (≥3)
     val indent: Int,         // 0..3 leading spaces of the opening fence
-    val language: String?
-)
+    val language: String?,
+    val info: String?
+) {
+    /**
+     * Attributes of the `code` mark: the language as a `language-…` class
+     * (CommonMark's convention) and the rest of the info string verbatim as
+     * `data-info` (issue #222), a valid HTML attribute no renderer has to strip.
+     */
+    val codeAttributes: Map<String, String>
+        get() = buildMap {
+            if (language != null) put("class", "language-$language")
+            if (info != null) put("data-info", info)
+        }
+}
 
 /**
  * Try to parse [line] as a fenced code-block opening fence. Returns null if [line]
@@ -370,13 +383,16 @@ private fun parseFenceOpen(line: String): FenceOpen? {
     if (length < 3) return null
     val info = line.substring(i)
     if (marker == '`' && '`' in info) return null
-    val language = info.trim().takeIf { it.isNotEmpty() }
-        ?.substringBefore(' ')
-        ?.substringBefore('\t')
-        ?.takeIf { it.isNotEmpty() }
-        ?.let(::decodeEntities)
-        ?.let(::applyBackslashEscapes)
-    return FenceOpen(marker, length, indent, language)
+    val trimmedInfo = info.trim()
+    val wordEnd = trimmedInfo.indexOfFirst { it == ' ' || it == '\t' }
+        .let { if (it < 0) trimmedInfo.length else it }
+    val language = trimmedInfo.substring(0, wordEnd)
+        .takeIf { it.isNotEmpty() }
+        ?.let(::decodeEscapesAndEntities)
+    val rest = trimmedInfo.substring(wordEnd).trim()
+        .takeIf { it.isNotEmpty() }
+        ?.let(::decodeEscapesAndEntities)
+    return FenceOpen(marker, length, indent, language, rest)
 }
 
 /**
@@ -760,7 +776,7 @@ private fun tryDecodeEntityBody(body: String): String? {
 /**
  * Decode every valid HTML entity / numeric character reference in [s] in a
  * single pass, leaving invalid `&...;` runs literal. Used for batch decoding of
- * link URLs, link titles, fenced code info strings, and HTML attribute values.
+ * link URLs, link titles, and HTML attribute values.
  * Inline paragraph text uses the streaming entity-buffer state in the parser
  * instead, so this helper isn't on the per-char hot path.
  */
@@ -775,6 +791,41 @@ private fun decodeEntities(s: String): String {
             if (semi > i + 1) {
                 val body = s.substring(i + 1, semi)
                 val decoded = tryDecodeEntityBody(body)
+                if (decoded != null) {
+                    out.append(decoded)
+                    i = semi + 1
+                    continue
+                }
+            }
+        }
+        out.append(c)
+        i++
+    }
+    return out.toString()
+}
+
+/**
+ * Decode backslash escapes and entity / numeric character references in [s]
+ * in one left-to-right pass, as CommonMark does in an info string: an escaped
+ * `\&amp;` stays the literal `&amp;`, and a decoded `&#92;` is a plain `\`
+ * that escapes nothing — two sequential passes get one of them wrong, which
+ * the Markdown renderer's escaping of the info string relies on not happening.
+ */
+private fun decodeEscapesAndEntities(s: String): String {
+    if ('\\' !in s && '&' !in s) return s
+    val out = StringBuilder(s.length)
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        if (c == '\\' && i + 1 < s.length && s[i + 1] in ASCII_PUNCTUATION) {
+            out.append(s[i + 1])
+            i += 2
+            continue
+        }
+        if (c == '&') {
+            val semi = s.indexOf(';', i + 1)
+            if (semi > i + 1) {
+                val decoded = tryDecodeEntityBody(s.substring(i + 1, semi))
                 if (decoded != null) {
                     out.append(decoded)
                     i = semi + 1
@@ -2565,8 +2616,7 @@ private class ParserState(
                 parseFenceOpen(line) != null -> {
                     val fence = parseFenceOpen(line)!!
                     mark("pre")
-                    val codeAttrs = fence.language?.let { mapOf("class" to "language-$it") } ?: emptyMap()
-                    mark("code", attributes = codeAttrs)
+                    mark("code", attributes = fence.codeAttributes)
                     replaceMode(BlockMode.CodeBlock(fence.marker, fence.length, fence.indent))
                 }
                 // Horizontal rule: ---
@@ -3214,8 +3264,7 @@ private class ParserState(
         val fence = parseFenceOpen(trimmed)
         if (fence != null) {
             mark("pre")
-            val codeAttrs = fence.language?.let { mapOf("class" to "language-$it") } ?: emptyMap()
-            mark("code", attributes = codeAttrs)
+            mark("code", attributes = fence.codeAttributes)
             ctx.fencedCodeOpen = true
             ctx.fencedMarker = fence.marker
             ctx.fencedLength = fence.length
@@ -4373,8 +4422,7 @@ private class ParserState(
                 closeListParagraphIfOpen(mode)
                 closeListBlockquoteIfOpen(mode)
                 mark("pre")
-                val codeAttrs = fence.language?.let { mapOf("class" to "language-$it") } ?: emptyMap()
-                mark("code", attributes = codeAttrs)
+                mark("code", attributes = fence.codeAttributes)
                 ctx.fencedCodeOpen = true
                 ctx.fencedMarker = fence.marker
                 ctx.fencedLength = fence.length

@@ -1988,6 +1988,94 @@ class MarkdownRenderingTest {
     }
 
     @Test
+    fun `should write the data-info of a fenced code block after the language`() = runTest {
+        // given
+        val flow = semanticEvents {
+            "pre" {
+                "code"("class" to "language-kotlin", "data-info" to "title=\"Hello.kt\"") {
+                    +"fun main() {}\n"
+                }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """
+            ```kotlin title="Hello.kt"
+            fun main() {}
+            ```
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should drop the data-info of a fenced code block without a language`() = runTest {
+        // given — written alone it would be read back as the language
+        val flow = semanticEvents {
+            "pre" {
+                "code"("data-info" to "title=x") {
+                    +"x\n"
+                }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """
+            ```
+            x
+            ```
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should use a tilde fence when the info string contains a backtick`() = runTest {
+        // given — a backtick fence's info string may not contain a backtick (GFM §4.5)
+        val flow = semanticEvents {
+            "pre" {
+                "code"("class" to "language-kotlin", "data-info" to "a`b") {
+                    +"x\n"
+                }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """
+            ~~~kotlin a`b
+            x
+            ~~~
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should escape entity references and backslashes in the info string`() = runTest {
+        // given — the parser decodes both in an info string
+        val flow = semanticEvents {
+            "pre" {
+                "code"("class" to "language-a&amp;b", "data-info" to "c\\*d e\\f g&h") {
+                    +"x\n"
+                }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """
+            ```a\&amp;b c\\*d e\f g&h
+            x
+            ```
+        """.trimIndent()
+    }
+
+    @Test
     fun `should render fenced code block without language`() = runTest {
         // given
         val flow = semanticEvents {

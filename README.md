@@ -281,7 +281,7 @@ The long-term aim is a separate spec, anchored on this parser, defined to fit th
 | Paragraphs                 | plain text blocks                                                                               |
 | Hard line break            | two trailing spaces or `\` before newline                                                       |
 | Thematic break             | `---` / `***` / `___`                                                                           |
-| Fenced code block          | ` ```lang ` … ` ``` `                                                                           |
+| Fenced code block          | ` ```lang ` … ` ``` ` (the rest of the info string is kept as `data-info`)                      |
 | Indented code block        | 4-space indent                                                                                  |
 | Block quote                | `> text`                                                                                        |
 | Unordered list             | `- item` / `* item` / `+ item`                                                                  |

@@ -95,6 +95,8 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     // fragment must be escaped to keep the round-trip from re-forming a list.
     var lineStartDigits = false
     var inPreCode = false
+    // The fence the open fenced code block was written with, for its closer.
+    var preCodeFence = "```"
     // After a heading's `#`s are emitted, the single space before its content
     // is deferred until the first content actually arrives — so an empty
     // heading (`# ` with no content) renders as bare `#`, not a dangling `# `.
@@ -1527,17 +1529,18 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
 
                 "code" -> {
                     if (blockStack.lastOrNull() is Pre) {
-                        val lang = event.attributes["class"]
-                            ?.removePrefix("language-")
-                            ?: ""
+                        val info = fenceInfoString(event.attributes)
+                        // A backtick fence's info string may not contain a
+                        // backtick (GFM §4.5), a tilde fence's may.
+                        preCodeFence = if ('`' in info) "~~~" else "```"
                         // Rebuild the container prefix when the fence opens a fresh
                         // line (e.g. the `<pre>` wrapped a heading before the
                         // `<code>`, so the heading's line-end left us at line start).
                         // Without this the opening fence drops to column 0 and, on
                         // re-parse, escapes its list item / blockquote.
                         if (atLineStart) out(buildPrefix(consumeMarker = false))
-                        out("```")
-                        out(lang)
+                        out(preCodeFence)
+                        out(info)
                         ensureLineStart()
                         inPreCode = true
                     } else {
@@ -1688,7 +1691,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                         if (inPreCode) {
                             ensureLineStart()
                             out(buildPrefix(consumeMarker = false))
-                            out("```")
+                            out(preCodeFence)
                             inPreCode = false
                         } else {
                             val content = labelBuffers.removeLast().toString()
@@ -2608,6 +2611,35 @@ private val HTML_BLOCK_START_TAGS = setOf(
     "option", "p", "param", "search", "section", "summary", "table",
     "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul"
 )
+
+// The info string of a fenced code block: the language of its `language-…`
+// class, then the rest of the source info string the parser keeps as
+// `data-info` (issue #222). Without a language the rest is dropped — written
+// alone, its first word would be read back as the language. The parser decodes
+// backslash escapes and character references in an info string, so a literal
+// `\` before punctuation and a literal reference are escaped; a line break,
+// which an info string cannot hold, is written as a space.
+private fun fenceInfoString(attributes: Map<String, String>): String {
+    val language = attributes["class"]?.removePrefix("language-") ?: ""
+    if (language.isEmpty()) return ""
+    val rest = attributes["data-info"]
+        ?.replace('\n', ' ')
+        ?.replace('\r', ' ')
+        ?.trim()
+        ?: ""
+    val info = if (rest.isEmpty()) language else "$language $rest"
+    return buildString {
+        info.forEachIndexed { i, c ->
+            val escape = when (c) {
+                '\\' -> i + 1 < info.length && info[i + 1].isFlankPunctuation()
+                '&' -> info.startsCharacterReference(i, next = '\n')
+                else -> false
+            }
+            if (escape) +"\\"
+            +c.toString()
+        }
+    }
+}
 
 // Whether a character reference (`&amp;`, `&#42;`, `&#x2A;`) starts at the `&`
 // at [index] — the parser decodes one, so a literal one must be escaped.
