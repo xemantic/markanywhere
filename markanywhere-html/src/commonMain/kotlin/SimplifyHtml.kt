@@ -674,12 +674,15 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
             if (svgMode == SvgMode.PRESERVE) emptyMap()
             else preserved.filter { (name, value) -> name in EMBEDDED_URL_ATTRS && !value.isResourceUrl() }
         val attributes = preserved - placeholders.keys
-        // Left with no source, no name and no ref, the element says nothing —
-        // unless it is a frame whose document a capture may have nested in it:
-        // only a `data:` document has an opaque origin, and so none nested.
+        // Left with no source, no name, no ref and no on-screen controls, the
+        // element says nothing — unless it is a frame whose document a capture
+        // may have nested in it: only a `data:` document has an opaque origin,
+        // and so none nested, and only without a `srcdoc`, which overrides the
+        // `src` and is same-origin. (Waiting for a nested `html` instead would
+        // mean holding the mark until its first child.)
         val saysNothing = placeholders.isNotEmpty() &&
-            attributes.keys.none { it in EMBEDDED_URL_ATTRS || it in EMBEDDED_NAME_ATTRS } &&
-            (event.name !in FRAME_TAGS || placeholders.values.all { it.isDataUrl() })
+            attributes.keys.none { it in EMBEDDED_URL_ATTRS || it in EMBEDDED_NAME_ATTRS || it == "controls" } &&
+            (event.name !in FRAME_TAGS || (event["srcdoc"] == null && placeholders.values.all { it.isDataUrl() }))
         if (!saysNothing) {
             preserve(event.name, attributes) {
                 if (event.name in FRAME_TAGS) children(mode = "frame")

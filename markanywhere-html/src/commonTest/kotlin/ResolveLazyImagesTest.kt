@@ -502,6 +502,63 @@ class ResolveLazyImagesTest {
     }
 
     @Test
+    fun `should not let a lazy conditional source beat the plain srcset of a placeholder`() = runTest {
+        // when — a `media` variant (a mobile crop) is no default, so the
+        // image's own `srcset` names its image before it does
+        val output = semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "(max-width:600px)", "data-srcset" to "mobile.jpg") { }
+                "img"("src" to TRANSPARENT_GIF, "srcset" to "desktop.jpg", "alt" to "A") { }
+            }
+        }.resolveLazyImages()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "(max-width:600px)", "data-srcset" to "mobile.jpg") { }
+                "img"("src" to "desktop.jpg", "srcset" to "desktop.jpg", "alt" to "A") { }
+            }
+        }
+    }
+
+    @Test
+    fun `should keep a real src with a literal brace`() = runTest {
+        // given — only a `{identifier}` is a template placeholder; a brace
+        // in a query string is part of a real URL
+        val input = semanticEvents(tagged = true) {
+            "img"("src" to "https://cdn.example.com/render?opts={a:1}", "alt" to "A") { }
+        }
+
+        // when
+        val output = input.resolveLazyImages()
+
+        // then
+        output sameAs input
+    }
+
+    @Test
+    fun `should skip a source whose media query is a lone only`() = runTest {
+        // when — browsers parse `only` alone as invalid (`not all`), so the
+        // source never matches
+        val output = semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "only", "srcset" to "never.jpg") { }
+                "source"("media" to "(max-width: 600px)", "srcset" to "crop.jpg") { }
+                "img"("src" to TRANSPARENT_GIF, "alt" to "A") { }
+            }
+        }.resolveLazyImages()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "picture" {
+                "source"("media" to "only", "srcset" to "never.jpg") { }
+                "source"("media" to "(max-width: 600px)", "srcset" to "crop.jpg") { }
+                "img"("src" to "crop.jpg", "alt" to "A") { }
+            }
+        }
+    }
+
+    @Test
     fun `should read the scheme of a url with a tab or newline in it`() = runTest {
         // when — the URL parser removes ASCII tab and newline anywhere and C0
         // controls and spaces at either end, so these are javascript: URLs,

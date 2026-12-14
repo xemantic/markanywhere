@@ -3900,7 +3900,7 @@ class SimplifyHtmlTest {
         val input = semanticEvents(tagged = true) {
             "body" {
                 "object"("data" to "data:image/svg+xml,%3Csvg%3E", "type" to "image/svg+xml") { }
-                "video"("src" to "blob:https://example.com/0f9a6c1e", "controls" to "") { }
+                "video"("src" to "blob:https://example.com/0f9a6c1e") { }
                 "iframe"("src" to "data:text/html,%3Cp%3Ehi") { }
                 "p" { +"after" }
             }
@@ -3912,6 +3912,54 @@ class SimplifyHtmlTest {
         // then
         output sameAs semanticEvents {
             "p" { +"after" }
+        }
+    }
+
+    @Test
+    fun `should keep a player with controls whose source is gone`() = runTest {
+        // given - the controls are on screen, a player a reader can see
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "video"("src" to "blob:https://example.com/0f9a6c1e", "controls" to "") { }
+                "video"("poster" to "data:image/jpeg;base64,/9j/4AAQ", "controls" to "") {
+                    "source"("src" to "movie.mp4") { }
+                }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("video", "controls" to "") { }
+            tag("video", "controls" to "") { }
+        }
+    }
+
+    @Test
+    fun `should keep a srcdoc frame whose data src is overridden`() = runTest {
+        // given - `srcdoc` takes precedence over `src` and is same-origin, so
+        // the capture nests its document whatever the `data:` src says
+        val input = semanticEvents(tagged = true) {
+            "body" {
+                "iframe"("srcdoc" to "<p>Terms</p>", "src" to "data:text/html,x") {
+                    "html" {
+                        "head" { }
+                        "body" { "p" { +"Terms" } }
+                    }
+                }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            tag("iframe") {
+                "p" { +"Terms" }
+            }
         }
     }
 

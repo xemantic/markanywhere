@@ -150,7 +150,9 @@ internal class LazyImageResolver(private val dropPlaceholders: Boolean = true) {
                 }
                 "source" -> {
                     val picture = pictures.lastOrNull()
-                    if (picture != null && picture.defaultSource == null && event.hasDecodableType()) {
+                    if (picture != null && picture.defaultSource == null &&
+                        event.hasDecodableType() && !event.neverMatches()
+                    ) {
                         // a later variant is never read: only the first one
                         // counts, so its `srcset` is left unparsed
                         if (event.isUnconditional()) {
@@ -187,14 +189,14 @@ internal class LazyImageResolver(private val dropPlaceholders: Boolean = true) {
         }
         // a placeholder: missing, in a scheme naming no image, or an unfilled
         // URL template — what a library swaps in first (the image's own lazy
-        // attributes, then its picture's), since a plain `srcset` may hold the
-        // placeholder too, then whatever else names an image
-        val pictureSource = picture?.source
+        // attributes, then its picture's default — never a `media` variant),
+        // since a plain `srcset` may hold the placeholder too, then whatever
+        // else names an image
         val resolved = lazyAttribute(beside = null)
             ?: lazySrcsetCandidate()
-            ?: pictureSource?.takeIf { it.isLazy }?.url
+            ?: picture?.defaultSource?.takeIf { it.isLazy }?.url
             ?: this["srcset"]?.bestSrcsetCandidate()
-            ?: pictureSource?.url
+            ?: picture?.source?.url
         if (resolved != null) return copy(attributes = attributes + ("src" to resolved))
         if (!dropPlaceholders) return this
         val alt = this["alt"]
@@ -258,6 +260,13 @@ private fun Mark.isUnconditional(): Boolean {
 }
 
 private val UNCONDITIONAL_MEDIA = setOf("all", "screen")
+
+/**
+ * Whether this `<source>`'s `media` is a lone `only`, which browsers parse as
+ * an invalid query (`not all`): it never matches, so the source is skipped.
+ */
+private fun Mark.neverMatches(): Boolean =
+    this["media"]?.asciiLowercase()?.splitOnHtmlWhitespace() == listOf("only")
 
 /**
  * Whether the capturing browser can decode the image type this `<source>`
@@ -336,7 +345,10 @@ private fun String.trimHtmlWhitespace(): String = trim { it.isHtmlWhitespace() }
  * template — lazysizes-rias and Shopify themes put `a_{width}x.jpg` in
  * `data-src` for a script to fill in, and unfilled it names no image.
  */
-private fun String.isImageCandidate(): Boolean = isResourceUrl() && '{' !in this
+private fun String.isImageCandidate(): Boolean = isResourceUrl() && !URL_TEMPLATE.containsMatchIn(this)
+
+// a `{width}` / `{image_id}` placeholder, not any brace (`?opts={a:1}`)
+private val URL_TEMPLATE = Regex("\\{[A-Za-z0-9_-]+\\}")
 
 /**
  * The scheme of this URL, or `null` for a relative one: a letter followed by
