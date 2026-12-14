@@ -1,0 +1,72 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-html>
+final enum class com.xemantic.markanywhere.html/RefMode : kotlin/Enum<com.xemantic.markanywhere.html/RefMode> { // com.xemantic.markanywhere.html/RefMode|null[0]
+    enum entry ENCODE // com.xemantic.markanywhere.html/RefMode.ENCODE|null[0]
+    enum entry STRIP // com.xemantic.markanywhere.html/RefMode.STRIP|null[0]
+
+    final val entries // com.xemantic.markanywhere.html/RefMode.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.xemantic.markanywhere.html/RefMode> // com.xemantic.markanywhere.html/RefMode.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.xemantic.markanywhere.html/RefMode // com.xemantic.markanywhere.html/RefMode.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.xemantic.markanywhere.html/RefMode> // com.xemantic.markanywhere.html/RefMode.values|values#static(){}[0]
+}
+
+final enum class com.xemantic.markanywhere.html/SvgMode : kotlin/Enum<com.xemantic.markanywhere.html/SvgMode> { // com.xemantic.markanywhere.html/SvgMode|null[0]
+    enum entry PRESERVE // com.xemantic.markanywhere.html/SvgMode.PRESERVE|null[0]
+    enum entry RESOLVE // com.xemantic.markanywhere.html/SvgMode.RESOLVE|null[0]
+
+    final val entries // com.xemantic.markanywhere.html/SvgMode.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.xemantic.markanywhere.html/SvgMode> // com.xemantic.markanywhere.html/SvgMode.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.xemantic.markanywhere.html/SvgMode // com.xemantic.markanywhere.html/SvgMode.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.xemantic.markanywhere.html/SvgMode> // com.xemantic.markanywhere.html/SvgMode.values|values#static(){}[0]
+}
+
+final object com.xemantic.markanywhere.html/ActionableRef { // com.xemantic.markanywhere.html/ActionableRef|null[0]
+    final const val ATTRIBUTE // com.xemantic.markanywhere.html/ActionableRef.ATTRIBUTE|{}ATTRIBUTE[0]
+        final fun <get-ATTRIBUTE>(): kotlin/String // com.xemantic.markanywhere.html/ActionableRef.ATTRIBUTE.<get-ATTRIBUTE>|<get-ATTRIBUTE>(){}[0]
+    final const val SCHEME // com.xemantic.markanywhere.html/ActionableRef.SCHEME|{}SCHEME[0]
+        final fun <get-SCHEME>(): kotlin/String // com.xemantic.markanywhere.html/ActionableRef.SCHEME.<get-SCHEME>|<get-SCHEME>(){}[0]
+
+    final fun decode(kotlin/String): kotlin/Pair<kotlin/String, kotlin/String>? // com.xemantic.markanywhere.html/ActionableRef.decode|decode(kotlin.String){}[0]
+    final fun encode(kotlin/String, kotlin/String): kotlin/String // com.xemantic.markanywhere.html/ActionableRef.encode|encode(kotlin.String;kotlin.String){}[0]
+}
+
+final const val com.xemantic.markanywhere.html/GRAPHIC_PLACEHOLDER_ALT // com.xemantic.markanywhere.html/GRAPHIC_PLACEHOLDER_ALT|{}GRAPHIC_PLACEHOLDER_ALT[0]
+    final fun <get-GRAPHIC_PLACEHOLDER_ALT>(): kotlin/String // com.xemantic.markanywhere.html/GRAPHIC_PLACEHOLDER_ALT.<get-GRAPHIC_PLACEHOLDER_ALT>|<get-GRAPHIC_PLACEHOLDER_ALT>(){}[0]
+
+final val com.xemantic.markanywhere.html.icons/BootstrapIconResolver // com.xemantic.markanywhere.html.icons/BootstrapIconResolver|{}BootstrapIconResolver[0]
+    final fun <get-BootstrapIconResolver>(): kotlin/Function1<com.xemantic.markanywhere/SemanticEvent.Mark, kotlin.coroutines/SuspendFunction2<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent>, kotlin/Unit>?> // com.xemantic.markanywhere.html.icons/BootstrapIconResolver.<get-BootstrapIconResolver>|<get-BootstrapIconResolver>(){}[0]
+final val com.xemantic.markanywhere.html.icons/FontAwesomeIconResolver // com.xemantic.markanywhere.html.icons/FontAwesomeIconResolver|{}FontAwesomeIconResolver[0]
+    final fun <get-FontAwesomeIconResolver>(): kotlin/Function1<com.xemantic.markanywhere/SemanticEvent.Mark, kotlin.coroutines/SuspendFunction2<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent>, kotlin/Unit>?> // com.xemantic.markanywhere.html.icons/FontAwesomeIconResolver.<get-FontAwesomeIconResolver>|<get-FontAwesomeIconResolver>(){}[0]
+final val com.xemantic.markanywhere.html.icons/GlyphiconResolver // com.xemantic.markanywhere.html.icons/GlyphiconResolver|{}GlyphiconResolver[0]
+    final fun <get-GlyphiconResolver>(): kotlin/Function1<com.xemantic.markanywhere/SemanticEvent.Mark, kotlin.coroutines/SuspendFunction2<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent>, kotlin/Unit>?> // com.xemantic.markanywhere.html.icons/GlyphiconResolver.<get-GlyphiconResolver>|<get-GlyphiconResolver>(){}[0]
+final val com.xemantic.markanywhere.html.icons/MaterialIconResolver // com.xemantic.markanywhere.html.icons/MaterialIconResolver|{}MaterialIconResolver[0]
+    final fun <get-MaterialIconResolver>(): kotlin/Function1<com.xemantic.markanywhere/SemanticEvent.Mark, kotlin.coroutines/SuspendFunction2<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent>, kotlin/Unit>?> // com.xemantic.markanywhere.html.icons/MaterialIconResolver.<get-MaterialIconResolver>|<get-MaterialIconResolver>(){}[0]
+final val com.xemantic.markanywhere.html/DEFAULT_ICON_RESOLVER // com.xemantic.markanywhere.html/DEFAULT_ICON_RESOLVER|{}DEFAULT_ICON_RESOLVER[0]
+    final fun <get-DEFAULT_ICON_RESOLVER>(): kotlin/Function1<com.xemantic.markanywhere/SemanticEvent.Mark, kotlin.coroutines/SuspendFunction2<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent>, kotlin/Unit>?> // com.xemantic.markanywhere.html/DEFAULT_ICON_RESOLVER.<get-DEFAULT_ICON_RESOLVER>|<get-DEFAULT_ICON_RESOLVER>(){}[0]
+final val com.xemantic.markanywhere.html/INLINE_GRAPHIC_RESOLVER // com.xemantic.markanywhere.html/INLINE_GRAPHIC_RESOLVER|{}INLINE_GRAPHIC_RESOLVER[0]
+    final fun <get-INLINE_GRAPHIC_RESOLVER>(): kotlin/Function1<com.xemantic.markanywhere/SemanticEvent.Mark, kotlin.coroutines/SuspendFunction2<com.xemantic.markanywhere.flow/SemanticEventScope, kotlin.collections/List<com.xemantic.markanywhere/SemanticEvent>, kotlin/Unit>?> // com.xemantic.markanywhere.html/INLINE_GRAPHIC_RESOLVER.<get-INLINE_GRAPHIC_RESOLVER>|<get-INLINE_GRAPHIC_RESOLVER>(){}[0]
+
+final fun (com.xemantic.markanywhere.transform/TransformerBuilder).com.xemantic.markanywhere.html/applyAccessibility() // com.xemantic.markanywhere.html/applyAccessibility|applyAccessibility@com.xemantic.markanywhere.transform.TransformerBuilder(){}[0]
+final fun (com.xemantic.markanywhere.transform/TransformerBuilder).com.xemantic.markanywhere.html/encodeActionableNonLinkRefs() // com.xemantic.markanywhere.html/encodeActionableNonLinkRefs|encodeActionableNonLinkRefs@com.xemantic.markanywhere.transform.TransformerBuilder(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/applyAccessibility(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/applyAccessibility|applyAccessibility@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/dropBlankInlineFormatting(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/dropBlankInlineFormatting|dropBlankInlineFormatting@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/dropHtmlStructuralWhitespace(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/dropHtmlStructuralWhitespace|dropHtmlStructuralWhitespace@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/encodeActionableRefs(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/encodeActionableRefs|encodeActionableRefs@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/ensureFrontmatterTitle(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/ensureFrontmatterTitle|ensureFrontmatterTitle@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/labelActionableElements(com.xemantic.markanywhere.html/SvgMode = ..., com.xemantic.markanywhere.html/RefMode = ...): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/labelActionableElements|labelActionableElements@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(com.xemantic.markanywhere.html.SvgMode;com.xemantic.markanywhere.html.RefMode){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/resolveIcons(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/resolveIcons|resolveIcons@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/resolveInlineGraphics(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/resolveInlineGraphics|resolveInlineGraphics@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/resolveLazyImages(com.xemantic.markanywhere.html/SvgMode = ...): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/resolveLazyImages|resolveLazyImages@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(com.xemantic.markanywhere.html.SvgMode){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/separateUnwrappedBlocks(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/separateUnwrappedBlocks|separateUnwrappedBlocks@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/simplifyHtml(kotlin.collections/Set<kotlin/String> = ..., com.xemantic.markanywhere.html/SvgMode = ..., kotlin/Boolean = ...): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/simplifyHtml|simplifyHtml@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(kotlin.collections.Set<kotlin.String>;com.xemantic.markanywhere.html.SvgMode;kotlin.Boolean){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/transformHtmlToMarkdown(kotlin.collections/Set<kotlin/String> = ..., com.xemantic.markanywhere.html/RefMode = ..., com.xemantic.markanywhere.html/SvgMode = ...): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/transformHtmlToMarkdown|transformHtmlToMarkdown@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(kotlin.collections.Set<kotlin.String>;com.xemantic.markanywhere.html.RefMode;com.xemantic.markanywhere.html.SvgMode){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/wrapInHtmlDocument(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/wrapInHtmlDocument|wrapInHtmlDocument@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.html/wrapInSections(kotlin/Int = ..., kotlin/Function1<com.xemantic.markanywhere/SemanticEvent.Mark, kotlin/Int?> = ...): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent> // com.xemantic.markanywhere.html/wrapInSections|wrapInSections@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(kotlin.Int;kotlin.Function1<com.xemantic.markanywhere.SemanticEvent.Mark,kotlin.Int?>){}[0]

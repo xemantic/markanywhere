@@ -158,6 +158,16 @@ private data class ListMarker(
     val markerChar: Char
 )
 
+/** The line break (GFM §6.7) a paragraph line asks for at its end. */
+private enum class LineEnd {
+    /** A soft break: no hard break requested. */
+    SOFT,
+    /** A hard break requested by ≥2 trailing spaces. */
+    SPACES,
+    /** A hard break requested by a trailing backslash. */
+    BACKSLASH
+}
+
 /**
  * One level in the streaming list stack. [markerStartCol] and [contentCol] are
  * absolute columns (after expanding outer container offsets). The boolean flags
@@ -186,6 +196,14 @@ private class ListContext(
     var blockquoteOpen: Boolean = false,
     /** True while the inner `<p>` of an open blockquote is currently open. */
     var blockquoteParagraphOpen: Boolean = false,
+    /**
+     * The line break (GFM §6.7) the last line of the open paragraph (the
+     * item's own or its inner blockquote's) asks for — the list counterpart
+     * of the top-level `paragraphTrailingSpaces` tally, decided by the same
+     * `settleLineEnd`: promoted to `<br>` when the paragraph continues on
+     * the next line, dropped (a backslash kept as literal text) when it closes.
+     */
+    var lineEnd: LineEnd = LineEnd.SOFT,
     /**
      * True once any content (paragraph, code, heading, blockquote, etc.) has
      * been emitted for the active item. Used to decide whether a blank line
@@ -528,6 +546,45 @@ private val TOGGLE_DELIMITERS = setOf('~', '=', '^')
  * (`cd ~\Documents`, `[a~\]b]`).
  */
 private val ESCAPE_HELD_RUNS = setOf("*", "**", "***", "_", "__", "___", "~~", "==")
+
+// A `~~`/`==` run followed by an emphasis run of `*` (see the inline dispatch).
+private fun CharSequence.isToggleThenEmphasisRun(): Boolean =
+    length > 2 && subSequence(0, 2).toString() in SPAN_TOGGLE_RUNS && (2 until length).all { this[it] == '*' }
+
+// The double runs that toggle a `del` / `mark` span — the renderer's own
+// delimiters, opened even before a code span or an emphasis run. A single
+// `~` there stays literal: `~**2 hours**` is prose ("approximately").
+private val SPAN_TOGGLE_RUNS = setOf("~~", "==")
+
+/**
+ * Whether this char, right after a `<`, may start an inline tag, a closing
+ * tag, an autolink or an email autolink: an ASCII letter, `/`, a digit, or a
+ * punctuation char of an email local part. Whitespace (`a < b`) and anything
+ * else starts none of them. Mirrored by `continuesInlineHtmlOpen` in the
+ * Markdown renderer.
+ */
+private fun Char.canFollowInlineHtmlOpen(): Boolean =
+    this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '/' ||
+        this in EMAIL_LOCAL_PART_PUNCT
+
+/**
+ * Whether the buffered `<…` starts with a digit, `-` or `=`, which only an
+ * email autolink does (`<1user@example.com>`): the speculation goes on only
+ * over the chars of an address (continuesEmailAutolinkCandidate), so
+ * `<3 you`, `a <- b`, `a <= b` turn literal at the first other char, its
+ * held chars as text — as any failed speculation emits them.
+ */
+private fun CharSequence.isEmailAutolinkCandidate(): Boolean =
+    length > 1 && this[1].let { it in '0'..'9' || it == '-' || it == '=' }
+
+/**
+ * Whether this char continues an email autolink candidate (see
+ * [isEmailAutolinkCandidate]) held so far as [candidate]: a char of the local
+ * part before the `@`, of the domain after it.
+ */
+private fun Char.continuesEmailAutolinkCandidate(candidate: CharSequence): Boolean =
+    this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '.' || this == '-' ||
+        if ('@' in candidate) false else this == '@' || this in EMAIL_LOCAL_PART_PUNCT
 
 /**
  * GFM §6.8 URI-autolink validation: scheme `[A-Za-z][A-Za-z0-9+.-]{1,31}`,
@@ -1505,7 +1562,8 @@ private class ParserState(
     // out of order. (`code` and `math` stay flags: their content is verbatim,
     // so nothing can open inside them and they are always innermost.)
     // `delimChar` is the run char that opened a delimiter span (`*`, `_`, `~`,
-    // `=` or `^`), used by closeLabelLocalEmphasisRun to refuse closing a
+    // `=` or `^`), used by every em/strong close (resolveEmphasisRun, its
+    // deferred outer close, closeLabelLocalEmphasisRun) to refuse closing a
     // `*`-opened span with a `_` run (or vice versa) — `*` and `_` are distinct
     // delimiter types that never pair (CommonMark §6.2). null for tagged HTML
     // frames.
@@ -1533,17 +1591,20 @@ private class ParserState(
 
     /**
      * Index of the topmost frame opened before the current label's `[` (and not
-     * already closed by a [DeferredOuterClose]) matching [name] + [isTagged],
-     * or -1. Always -1 outside a label.
+     * already closed by a [DeferredOuterClose]) matching [name] + [isTagged]
+     * (+ [delimChar], when given), or -1. Always -1 outside a label.
      */
     private fun outerFrameIndex(
         name: String,
         isTagged: Boolean,
-        nameIgnoreCase: Boolean = false
+        nameIgnoreCase: Boolean = false,
+        delimChar: Char? = null
     ): Int {
         for (i in deferredOuterCloseFloor - 1 downTo 0) {
             val frame = inlineOpenStack[i]
-            if (frame.isTagged == isTagged && frame.name.equals(name, ignoreCase = nameIgnoreCase)) return i
+            if (frame.isTagged == isTagged && frame.name.equals(name, ignoreCase = nameIgnoreCase) &&
+                (delimChar == null || frame.delimChar == delimChar)
+            ) return i
         }
         return -1
     }
@@ -1569,6 +1630,25 @@ private class ParserState(
      */
     private fun canDeferOuterClose(): Boolean =
         redirector.isCapturing && inlineOpenStack.size == linkLabelOuterStackDepth
+
+    /**
+     * Whether an emphasis run may defer a close of the outer frames down to
+     * [target]: only when every frame it would close on the way is an em or
+     * strong. A `del`/`mark`/`sup` or raw tag opened in between would be
+     * force-closed with no closer of its own consumed (`*a ~~[b*]~~`), which
+     * reorders or invents delimiters on the next render; the run stays literal
+     * then, as when a label-local span is open. An em/strong of the *other*
+     * delimiter char in between is closed with it (`**a _b [c**] d_`), the
+     * LIFO force-close every em/strong close does outside a label too.
+     */
+    private fun canDeferEmphasisClose(target: Int): Boolean {
+        if (target < 0 || !canDeferOuterClose()) return false
+        for (i in target until deferredOuterCloseFloor) {
+            val frame = inlineOpenStack[i]
+            if (frame.isTagged || (frame.name != "em" && frame.name != "strong")) return false
+        }
+        return true
+    }
 
     /**
      * Stop the label capture of a link/image that does not resolve, replaying
@@ -1612,12 +1692,15 @@ private class ParserState(
     /**
      * Whether an untagged [name] span is open *and closable from here* — above
      * the [linkLabelOuterStackDepth] floor, i.e. opened inside the current label
-     * (or anywhere, outside a label).
+     * (or anywhere, outside a label). With [delimChar] only a span opened by that
+     * run char counts: `*` and `_` never pair (CommonMark §6.2).
      */
-    private fun isInlineClosable(name: String): Boolean {
+    private fun isInlineClosable(name: String, delimChar: Char? = null): Boolean {
         for (i in linkLabelOuterStackDepth until inlineOpenStack.size) {
             val frame = inlineOpenStack[i]
-            if (!frame.isTagged && frame.name == name) return true
+            if (!frame.isTagged && frame.name == name &&
+                (delimChar == null || frame.delimChar == delimChar)
+            ) return true
         }
         return false
     }
@@ -1628,7 +1711,9 @@ private class ParserState(
      * and otherwise — the span is open outside the current link label — emit the
      * run as [literal] text, deferring the close to a label abort when it can.
      * A run in closing position ([prev] not whitespace) after a span of [name]
-     * was force-closed on this line is that span's orphaned closer: literal.
+     * was force-closed on this line is that span's orphaned closer: literal —
+     * even where GFM would pair it with a later run (`*a ~~b* c~~d~~ e`), as
+     * knowing a later run follows means holding the rest of the line.
      */
     private suspend fun SemanticEventScope.toggleInlineSpan(
         name: String,
@@ -1763,6 +1848,13 @@ private class ParserState(
             c.category == CharCategory.SPACE_SEPARATOR
     }
 
+    // ASCII punctuation only — a deliberate DIVERGENCE from GFM, which also
+    // counts the Unicode categories `P*` (issue #164, see CLAUDE.md "Streaming
+    // divergences"). With eager opening, a closer that GFM's class makes
+    // non-right-flanking (`日本**「重要」**です`) would leave the span open to
+    // the end of the line, and turn its own `**` into a second opener.
+    // The renderer's `isFlankPunctuation` (`MarkdownRendering.kt`) is a copy,
+    // pinned to this one by `EmphasisDelimiterRoundTripTest`.
     private fun Char?.isFlankPunct(): Boolean {
         val c = this ?: return false
         return c in '!'..'/' || c in ':'..'@' || c in '['..'`' || c in '{'..'~'
@@ -1811,14 +1903,21 @@ private class ParserState(
      * fallback-close behavior.
      *
      * [next] is the char immediately after the run; null = block boundary
-     * (Unicode whitespace per spec).
+     * (Unicode whitespace per spec). With [mayOpen] false the run only closes
+     * (or defers a close) and is otherwise literal — used for a run left pending
+     * at a link label's end, where a span it opened would close empty.
+     *
+     * Only a span opened by [runChar] closes: `*` and `_` never pair
+     * (CommonMark §6.2), so `*foo bar_ baz*` keeps the `_` as content.
      */
     private suspend fun SemanticEventScope.resolveEmphasisRun(
         runChar: Char,
         runLen: Int,
-        next: Char?
+        next: Char?,
+        mayOpen: Boolean = true
     ) {
-        val (canOpen, canClose) = emphasisFlanking(runChar, runPrevChar, next)
+        val (flankOpen, canClose) = emphasisFlanking(runChar, runPrevChar, next)
+        val canOpen = flankOpen && mayOpen
         if (!canOpen && !canClose) {
             +runChar.toString().repeat(runLen)
             return
@@ -1830,44 +1929,58 @@ private class ParserState(
         // literal text, but deferred: it closes the span if the label aborts.
         val emOpen = isInlineOpen("em")
         val strongOpen = isInlineOpen("strong")
-        val emClosable = isInlineClosable("em")
-        val strongClosable = isInlineClosable("strong")
-        val emOuter = outerFrameIndex("em", isTagged = false)
-        val strongOuter = outerFrameIndex("strong", isTagged = false)
-        val canDefer = canClose && canDeferOuterClose()
+        val emClosable = isInlineClosable("em", runChar)
+        val strongClosable = isInlineClosable("strong", runChar)
+        val emOuter = outerFrameIndex("em", isTagged = false, delimChar = runChar)
+        val strongOuter = outerFrameIndex("strong", isTagged = false, delimChar = runChar)
+        val emDeferrable = canClose && canDeferEmphasisClose(emOuter)
+        val strongDeferrable = canClose && canDeferEmphasisClose(strongOuter)
         val literal = runChar.toString().repeat(runLen)
         when (runLen) {
             1 -> when {
-                canClose && emClosable -> closeInlineDownTo("em", isTagged = false)
-                canDefer && emOuter >= 0 -> deferOuterClose(emOuter, literal)
+                canClose && emClosable -> closeInlineDownTo("em", isTagged = false, delimChar = runChar)
+                emDeferrable -> deferOuterClose(emOuter, literal)
                 canOpen && !emOpen -> openInlineSpan("em", runChar)
                 else -> +literal
             }
             2 -> when {
-                canClose && strongClosable -> closeInlineDownTo("strong", isTagged = false)
-                canDefer && strongOuter >= 0 -> deferOuterClose(strongOuter, literal)
+                canClose && strongClosable -> closeInlineDownTo("strong", isTagged = false, delimChar = runChar)
+                strongDeferrable -> deferOuterClose(strongOuter, literal)
                 canOpen && !strongOpen -> openInlineSpan("strong", runChar)
                 else -> +literal
             }
             else -> when {
-                canDefer && emOuter >= 0 && strongOuter >= 0 ->
+                emDeferrable && strongDeferrable ->
                     deferOuterClose(minOf(emOuter, strongOuter), literal)
+                // Only one of the two is open outside the label: as GFM matches a
+                // `***` closer against a lone `**` (or `*`) opener, two (one) of
+                // its delimiters close it and the rest stays literal — never opens,
+                // as a committed label would leave that span nothing to close it
+                // (`**foo [bar*** baz]` → `<strong>foo [bar</strong>* baz]`, #130).
+                strongDeferrable -> {
+                    deferOuterClose(strongOuter, literal.substring(1))
+                    +runChar.toString()
+                }
+                emDeferrable -> {
+                    deferOuterClose(emOuter, runChar.toString())
+                    +runChar.toString().repeat(2)
+                }
                 canClose && strongClosable && emClosable -> {
                     // Close the inner first, then the outer — opening order on
                     // the stack tells us which is which.
-                    closeInlineDownTo("em", isTagged = false)
-                    closeInlineDownTo("strong", isTagged = false)
+                    closeInlineDownTo("em", isTagged = false, delimChar = runChar)
+                    closeInlineDownTo("strong", isTagged = false, delimChar = runChar)
                 }
                 canClose && strongClosable -> {
                     // 2 of the 3 delimiters close strong; the remaining 1 opens
                     // em if it can, else falls through as literal.
-                    closeInlineDownTo("strong", isTagged = false)
+                    closeInlineDownTo("strong", isTagged = false, delimChar = runChar)
                     if (canOpen && !emOpen) openInlineSpan("em", runChar) else +runChar.toString()
                 }
                 canClose && emClosable -> {
                     // 1 of the 3 delimiters closes em; the remaining 2 open
                     // strong if they can, else fall through as literal.
-                    closeInlineDownTo("em", isTagged = false)
+                    closeInlineDownTo("em", isTagged = false, delimChar = runChar)
                     if (canOpen && !strongOpen) openInlineSpan("strong", runChar) else +runChar.toString().repeat(2)
                 }
                 canOpen && !strongOpen && !emOpen -> {
@@ -1890,9 +2003,9 @@ private class ParserState(
     }
 
     /**
-     * Close down to the topmost frame matching [name] + [isTagged], emitting
-     * `unmark` for every frame along the way (LIFO). Only frames above the
-     * [linkLabelOuterStackDepth] floor are considered, so nothing inside a link
+     * Close down to the topmost frame matching [name] + [isTagged] (+ [delimChar],
+     * when given), emitting `unmark` for every frame along the way (LIFO). Only
+     * frames above the [linkLabelOuterStackDepth] floor are considered, so nothing inside a link
      * label closes a span opened before its `[`. Returns false if no matching
      * frame is found; the caller is responsible for the literal fallback in
      * that case.
@@ -1900,12 +2013,13 @@ private class ParserState(
     private suspend fun SemanticEventScope.closeInlineDownTo(
         name: String,
         isTagged: Boolean,
-        nameIgnoreCase: Boolean = false
+        nameIgnoreCase: Boolean = false,
+        delimChar: Char? = null
     ): Boolean {
         val idx = inlineOpenStack.indexOfLast {
             it.isTagged == isTagged && (
                 if (nameIgnoreCase) it.name.equals(name, ignoreCase = true) else it.name == name
-                )
+                ) && (delimChar == null || it.delimChar == delimChar)
         }
         if (idx < linkLabelOuterStackDepth) return false
         while (inlineOpenStack.size > idx) {
@@ -1925,15 +2039,24 @@ private class ParserState(
         else -> false
     }
 
-    /** Whether the pending `*`/`_` run in [inlineBuffer] closes an em/strong before [next]. */
-    private fun isPendingEmphasisCloserBefore(next: Char): Boolean {
+    /** The pending run in [inlineBuffer] if it is a homogeneous `*`/`_` run of 1–3 chars, else null. */
+    private fun pendingEmphasisRun(): String? {
         val run = inlineBuffer.toString()
-        if (run.isEmpty() || run.length > 3 || run[0] !in "*_" || !run.all { it == run[0] }) return false
+        return if (run.length in 1..3 && run[0] in "*_" && run.all { it == run[0] }) run else null
+    }
+
+    /** Whether the pending `*`/`_` run in [inlineBuffer] closes (or defers a close of) an em/strong before [next]. */
+    private fun isPendingEmphasisCloserBefore(next: Char): Boolean {
+        val run = pendingEmphasisRun() ?: return false
         if (!emphasisFlanking(run[0], runPrevChar, next).second) return false
+        // A close of a span opened before the current link label's `[` counts
+        // too: deferred to a label abort like any other (`*foo [bar*\* baz]`).
+        fun closes(name: String) = isInlineClosable(name, run[0]) ||
+            canDeferEmphasisClose(outerFrameIndex(name, isTagged = false, delimChar = run[0]))
         return when (run.length) {
-            1 -> isInlineClosable("em")
-            2 -> isInlineClosable("strong")
-            else -> isInlineClosable("em") || isInlineClosable("strong")
+            1 -> closes("em")
+            2 -> closes("strong")
+            else -> closes("em") || closes("strong")
         }
     }
 
@@ -2401,6 +2524,7 @@ private class ParserState(
             // frame, emitting unmarks for its open tags.
             if (tryCloseEnclosingHtmlBlock(line)) return
 
+            val atxHeading = Patterns.ATX_HEADING_LINE.matchEntire(line)
             when {
                 // Indented code block: ≥4 cols of leading whitespace (tabs count to tab stop 4).
                 leadingIndentCols(line) >= 4 -> {
@@ -2411,15 +2535,7 @@ private class ParserState(
                     replaceMode(BlockMode.IndentedCodeBlock)
                 }
                 // ATX heading allowing tab/space after #s
-                line matches Patterns.ATX_HEADING_LINE -> {
-                    val match = Patterns.ATX_HEADING_LINE.matchEntire(line)!!
-                    val level = match.groupValues[1].length
-                    val content = match.groupValues[2].trimEnd().removeSuffix("#").trimEnd()
-                    "h$level" {
-                        if (content.isNotEmpty()) processInlineContent(content)
-                        flushInline()
-                    }
-                }
+                atxHeading != null -> emitAtxHeading(atxHeading)
                 // GFM thematic break: 3+ matching `-`/`*`/`_` separated by spaces/tabs
                 line matches Patterns.THEMATIC_BREAK -> {
                     "hr" {}
@@ -2720,6 +2836,29 @@ private class ParserState(
         }
     }
 
+    /** Emit the line matched by [Patterns.ATX_HEADING_LINE] as an `h1`…`h6`. */
+    private suspend fun SemanticEventScope.emitAtxHeading(match: MatchResult) {
+        val level = match.groupValues[1].length
+        // The regex leaves no trailing spaces/tabs on the content. A closing
+        // sequence (GFM §4.2) is a run of `#` that is the whole content or is
+        // preceded by a space or tab — `# foo#` and `# foo \#` keep theirs.
+        val raw = match.groupValues[2]
+        val withoutClosing = raw.trimEnd('#')
+        val content = when {
+            withoutClosing.isEmpty() -> ""
+            withoutClosing.last() == ' ' || withoutClosing.last() == '\t' ->
+                withoutClosing.trimEnd(' ', '\t')
+            else -> raw
+        }
+        "h$level" {
+            if (content.isNotEmpty()) processInlineContent(content)
+            // A heading has no hard break, so a trailing `\` is literal text
+            // (GFM §6.7) — [flushInline] alone would drop it.
+            if (escaped) emitPendingEscapeAsLiteral()
+            flushInline()
+        }
+    }
+
     /** Open a paragraph for the given first line and leave it open for continuation lines. */
     private suspend fun SemanticEventScope.beginParagraph(line: String) {
         mark("p")
@@ -2728,10 +2867,8 @@ private class ParserState(
         // permitted, and 4+ spaces would have been claimed by the indented-code-block
         // branch upstream of here).
         val leftTrimmed = line.trimStart(' ', '\t')
-        val content = leftTrimmed.trimEnd(' ')
-        paragraphTrailingSpaces = leftTrimmed.length - content.length
-        processInlineContent(content)
-        captureLineEndBackslash()
+        processInlineContent(leftTrimmed.trimEnd(' '))
+        captureLineEnd(leftTrimmed)
         flushInline()
         replaceMode(BlockMode.ParagraphContinuation)
     }
@@ -2747,19 +2884,57 @@ private class ParserState(
         char.isLetter() || char == '\\' || char == '{'
 
     /**
-     * GFM §6.7 hard line break via `\<newline>`: when [processInlineContent]
-     * finishes with [escaped] set, the line ended with a literal `\`. Promote
-     * it to the same hard-break tally as `≥2 trailing spaces` so the next
-     * line's [emitParagraphLineBreak] produces `<br/>`, and flag the
-     * backslash so a paragraph-close path emits it as literal text instead
-     * (GFM example 669 `<p>foo\</p>`).
+     * Record the hard break (GFM §6.7) the line-buffered paragraph [line]
+     * asks for, after its content went through [processInlineContent], in
+     * the top-level tally: a backslash break also flags the backslash, so a
+     * paragraph-close path emits it as literal text instead (GFM example 669
+     * `<p>foo\</p>`). The rule itself is [settleLineEnd], shared with list
+     * items.
      */
-    private fun captureLineEndBackslash() {
+    private suspend fun SemanticEventScope.captureLineEnd(line: String) {
+        val lineEnd = settleLineEnd(line)
+        paragraphTrailingSpaces = if (lineEnd == LineEnd.SOFT) 0 else 2
+        paragraphTrailingBackslash = lineEnd == LineEnd.BACKSLASH
+    }
+
+    /**
+     * Decide which line break (GFM §6.7) the line-buffered paragraph [line]
+     * asks for, once its trimmed content went through [processInlineContent].
+     * A pending [escaped] means the content ended with `\`: a hard break only
+     * when the raw line ends with it — before trailing whitespace (`foo\ `)
+     * it escapes nothing and is emitted here as literal text. Otherwise ≥2
+     * trailing ASCII spaces ask for a hard break. Must run before
+     * [flushInline], which would drop the pending backslash.
+     */
+    private suspend fun SemanticEventScope.settleLineEnd(line: String): LineEnd {
         if (escaped) {
-            escaped = false
-            paragraphTrailingSpaces = 2
-            paragraphTrailingBackslash = true
+            if (line.endsWith('\\')) {
+                escaped = false
+                return LineEnd.BACKSLASH
+            }
+            emitPendingEscapeAsLiteral()
         }
+        return if (line.length - line.trimEnd(' ').length >= 2) LineEnd.SPACES
+        else LineEnd.SOFT
+    }
+
+    /**
+     * Resolve a `\` left pending in [escaped] at the end of a line's content
+     * as escaping nothing: like the `escaped` branch of [processInlineCharImpl]
+     * before a non-punctuation char, it first writes what the `\` held — an
+     * in-flight entity ref, a delimiter run ([ESCAPE_HELD_RUNS]) — as literal
+     * text, then the `\` itself, so the text keeps its source order. Open
+     * spans stay open around it, for [flushInline] to close.
+     */
+    private suspend fun SemanticEventScope.emitPendingEscapeAsLiteral() {
+        escaped = false
+        if (inEntityRef) abortEntityRef()
+        val run = inlineBuffer.toString()
+        if (run in ESCAPE_HELD_RUNS) {
+            inlineBuffer.clear()
+            +run
+        }
+        +"\\"
     }
 
     /**
@@ -2814,7 +2989,6 @@ private class ParserState(
         // count carried forward for the *next* line's hard-break decision.
         val leftTrimmed = line.trimStart(' ', '\t')
         val stripped = leftTrimmed.trimEnd(' ')
-        val newTrailing = leftTrimmed.length - stripped.length
         emitParagraphLineBreak()
         // Special case: a line that is exactly one open HTML tag is rendered as a
         // self-closing-equivalent (mark + unmark) so the event tree stays balanced.
@@ -2825,16 +2999,11 @@ private class ParserState(
             val tag = singleTag.second
             mark(tag.name, isTagged = true, attributes = tag.attributes ?: emptyMap())
             unmark(tag.name, isTagged = true)
+            captureLineEnd(leftTrimmed)
         } else {
             processInlineContent(stripped)
-            captureLineEndBackslash()
+            captureLineEnd(leftTrimmed)
             flushInline()
-        }
-        if (paragraphTrailingBackslash) {
-            // captureLineEndBackslash overrode newTrailing — keep the hard-break
-            // tally it set instead of clobbering with the trimEnd count.
-        } else {
-            paragraphTrailingSpaces = newTrailing
         }
         replaceMode(BlockMode.ParagraphContinuation)
     }
@@ -2846,15 +3015,20 @@ private class ParserState(
      * `paragraphTrailingSpaces` to 0.
      */
     private suspend fun SemanticEventScope.emitParagraphLineBreak() {
-        if (paragraphTrailingSpaces >= 2) {
-            mark("br")
-            unmark("br")
-        }
+        emitLineBreak(hard = paragraphTrailingSpaces >= 2)
         paragraphTrailingSpaces = 0
         // Continuation absorbed the `\<newline>` as a hard break — clear the
         // pending-backslash flag without emitting the literal `\` (the `<br/>`
         // already replaces it).
         paragraphTrailingBackslash = false
+    }
+
+    /** Emit a paragraph line break: a soft `\n`, after a `<br>` when [hard]. */
+    private suspend fun SemanticEventScope.emitLineBreak(hard: Boolean) {
+        if (hard) {
+            mark("br")
+            unmark("br")
+        }
         +"\n"
     }
 
@@ -3029,14 +3203,9 @@ private class ParserState(
             return
         }
         // ATX heading as first content of a list item (example 278).
-        if (trimmed matches Patterns.ATX_HEADING_LINE) {
-            val match = Patterns.ATX_HEADING_LINE.matchEntire(trimmed)!!
-            val level = match.groupValues[1].length
-            val content = match.groupValues[2].trimEnd().removeSuffix("#").trimEnd()
-            "h$level" {
-                if (content.isNotEmpty()) processInlineContent(content)
-                flushInline()
-            }
+        val atxHeading = Patterns.ATX_HEADING_LINE.matchEntire(trimmed)
+        if (atxHeading != null) {
+            emitAtxHeading(atxHeading)
             return
         }
         // Fenced code as first content of a list item (GFM §5.4 example 304).
@@ -3060,19 +3229,13 @@ private class ParserState(
             return
         }
         // Blockquote as first content of a list item (e.g. `1. > X`). Open the
-        // inner `<blockquote>` and its `<p>`; subsequent `>`-prefixed lines (or
-        // lazy-continuation lines) extend the same paragraph via the
+        // inner `<blockquote>` and emit the line's content into it; subsequent
+        // `>`-prefixed lines (or lazy-continuation lines) continue it via the
         // blockquote-handling branches in `processListBlock`.
         if (isBlockquoteOpener(trimmed)) {
             mark("blockquote")
             ctx.blockquoteOpen = true
-            mark("p")
-            ctx.blockquoteParagraphOpen = true
-            val bqContent = stripBlockquotePrefix(trimmed)
-            if (bqContent.isNotBlank()) {
-                processInlineContent(bqContent.trimEnd())
-            }
-            flushInline()
+            emitListBlockquoteLine(ctx, stripBlockquotePrefix(firstContent))
             return
         }
         // Table header as the first content of a list item (`- | a | b |`).
@@ -3087,7 +3250,9 @@ private class ParserState(
         // the just-drained paragraph instead of re-entering detection — see
         // `back-to-back pipe lines without separator merge into one paragraph`.
         if (trimmed.startsWith("|") && !suppressTableDetection) {
-            ctx.tableHeaderPending = trimmed
+            // Untrimmed, so a rejected header keeps its trailing spaces — the
+            // hard break they ask for (GFM §6.7), as at a later block boundary.
+            ctx.tableHeaderPending = firstContent
             return
         }
         // HTML block (CommonMark §4.6) as the first content of a list item.
@@ -3112,7 +3277,40 @@ private class ParserState(
         mark("p")
         ctx.paragraphOpen = true
         emitItemFirstContent(trimmed)
+        ctx.lineEnd = settleLineEnd(firstContent)
         flushInline()
+    }
+
+    /**
+     * Emit one [line] of an open list-item paragraph (the item's own or its
+     * inner blockquote's) and record on [ctx] the line break it asks for.
+     */
+    private suspend fun SemanticEventScope.emitListParagraphLine(
+        ctx: ListContext,
+        line: String
+    ) {
+        processInlineContent(line.trim())
+        ctx.lineEnd = settleLineEnd(line)
+        flushInline()
+    }
+
+    /**
+     * Emit the line break joining the next line to the open list-item
+     * paragraph: a `<br>` first when the previous line asked for a hard break.
+     */
+    private suspend fun SemanticEventScope.emitListParagraphLineBreak(ctx: ListContext) {
+        emitLineBreak(hard = ctx.lineEnd != LineEnd.SOFT)
+        ctx.lineEnd = LineEnd.SOFT
+    }
+
+    /**
+     * Settle the line break asked for by the last line of a list-item
+     * paragraph that is closing: trailing spaces are dropped, a trailing
+     * backslash is literal text (GFM example 669). Call before `unmark("p")`.
+     */
+    private suspend fun SemanticEventScope.endListParagraph(ctx: ListContext) {
+        if (ctx.lineEnd == LineEnd.BACKSLASH) +"\\"
+        ctx.lineEnd = LineEnd.SOFT
     }
 
     /**
@@ -3145,6 +3343,7 @@ private class ParserState(
         val top = mode.stack.lastOrNull() ?: return
         if (top.paragraphOpen) {
             flushInline()
+            endListParagraph(top)
             unmark("p")
             top.paragraphOpen = false
         }
@@ -3184,14 +3383,52 @@ private class ParserState(
     private suspend fun SemanticEventScope.closeListBlockquoteIfOpen(mode: BlockMode.ListBlock) {
         val top = mode.stack.lastOrNull() ?: return
         if (top.blockquoteOpen) {
-            if (top.blockquoteParagraphOpen) {
-                flushInline()
-                unmark("p")
-                top.blockquoteParagraphOpen = false
-            }
+            closeListBlockquoteParagraphIfOpen(top)
             unmark("blockquote")
             top.blockquoteOpen = false
         }
+    }
+
+    /** Close the `<p>` of the blockquote open in [ctx], if any. */
+    private suspend fun SemanticEventScope.closeListBlockquoteParagraphIfOpen(ctx: ListContext) {
+        if (ctx.blockquoteParagraphOpen) {
+            flushInline()
+            endListParagraph(ctx)
+            unmark("p")
+            ctx.blockquoteParagraphOpen = false
+        }
+    }
+
+    /**
+     * Emit [content] — one line of the blockquote open in [ctx], its `>`
+     * prefix stripped. The blockquote lives on [ListContext] rather than as a
+     * sub-parse frame (see [ListContext.blockquoteOpen]), so the blocks it can
+     * hold are recognised here: an empty line ends its paragraph (GFM §5.4
+     * example 300), an ATX heading is emitted as such (issue #149), anything
+     * else is paragraph text.
+     */
+    private suspend fun SemanticEventScope.emitListBlockquoteLine(
+        ctx: ListContext,
+        content: String
+    ) {
+        ctx.hasContent = true
+        if (content.isBlank()) {
+            closeListBlockquoteParagraphIfOpen(ctx)
+            return
+        }
+        val atxHeading = Patterns.ATX_HEADING_LINE.matchEntire(content)
+        if (atxHeading != null) {
+            closeListBlockquoteParagraphIfOpen(ctx)
+            emitAtxHeading(atxHeading)
+            return
+        }
+        if (!ctx.blockquoteParagraphOpen) {
+            mark("p")
+            ctx.blockquoteParagraphOpen = true
+        } else {
+            emitListParagraphLineBreak(ctx)
+        }
+        emitListParagraphLine(ctx, content)
     }
 
     /**
@@ -3235,10 +3472,9 @@ private class ParserState(
             mark("p")
             top.paragraphOpen = true
         } else {
-            +"\n"
+            emitListParagraphLineBreak(top)
         }
-        processInlineContent(text)
-        flushInline()
+        emitListParagraphLine(top, pending)
         top.hasContent = true
     }
 
@@ -3852,6 +4088,9 @@ private class ParserState(
                 closeListTableIfOpen(mode)
             }
             closeListParagraphIfOpen(mode)
+            // A blank line has no `>` prefix, so it ends a blockquote open in
+            // the item (GFM §5.1) — a later `>` line opens a new one.
+            closeListBlockquoteIfOpen(mode)
             val top = mode.stack.lastOrNull()
             // Defer blank-line emission for an open indented code block until more
             // code arrives (it may turn out to be the trailing blanks before the
@@ -4005,9 +4244,8 @@ private class ParserState(
             // — `    - e` lazy-continues the open paragraph instead of opening
             // a new sibling item).
             if (top != null && top.paragraphOpen && !lineInterruptsParagraph(line)) {
-                +"\n"
-                processInlineContent(line.trimStart().trimEnd())
-                flushInline()
+                emitListParagraphLineBreak(top)
+                emitListParagraphLine(top, line)
                 mode.blankSeen = false
                 return
             }
@@ -4017,9 +4255,8 @@ private class ParserState(
             // inner-blockquote case used by GFM §5.2 examples 270, 271).
             if (top != null && top.blockquoteOpen && top.blockquoteParagraphOpen
                 && !lineInterruptsParagraph(line)) {
-                +"\n"
-                processInlineContent(line.trimStart().trimEnd())
-                flushInline()
+                emitListParagraphLineBreak(top)
+                emitListParagraphLine(top, line)
                 mode.blankSeen = false
                 return
             }
@@ -4106,7 +4343,8 @@ private class ParserState(
             closeListTableIfOpen(mode)
         }
 
-        if (innerIndent >= 4 && (mode.blankSeen || !ctx.paragraphOpen)) {
+        if (innerIndent >= 4
+            && (mode.blankSeen || (!ctx.paragraphOpen && !ctx.blockquoteParagraphOpen))) {
             // Open a new indented code block within the current item.
             closeListParagraphIfOpen(mode)
             closeListBlockquoteIfOpen(mode)
@@ -4126,7 +4364,7 @@ private class ParserState(
         // ATX, etc. — GFM §5.4 examples 300, 301): such lines must close any
         // open paragraph or inner blockquote and let the new block take over.
         val atBlockBoundary = mode.blankSeen
-            || (!ctx.paragraphOpen && !ctx.blockquoteOpen)
+            || (!ctx.paragraphOpen && !ctx.blockquoteParagraphOpen)
             || ((ctx.paragraphOpen || ctx.blockquoteParagraphOpen)
                 && lineInterruptsParagraph(stripped.trimStart()))
         if (atBlockBoundary) {
@@ -4144,16 +4382,11 @@ private class ParserState(
                 mode.blankSeen = false
                 return
             }
-            if (stripped matches Patterns.ATX_HEADING_LINE) {
+            val atxHeading = Patterns.ATX_HEADING_LINE.matchEntire(stripped)
+            if (atxHeading != null) {
                 closeListParagraphIfOpen(mode)
                 closeListBlockquoteIfOpen(mode)
-                val match = Patterns.ATX_HEADING_LINE.matchEntire(stripped)!!
-                val level = match.groupValues[1].length
-                val content = match.groupValues[2].trimEnd().removeSuffix("#").trimEnd()
-                "h$level" {
-                    if (content.isNotEmpty()) processInlineContent(content)
-                    flushInline()
-                }
+                emitAtxHeading(atxHeading)
                 ctx.hasContent = true
                 mode.blankSeen = false
                 return
@@ -4227,6 +4460,9 @@ private class ParserState(
             // streaming divergences as the top-level path — multi-line shapes
             // and forward references are not supported.
             if (tryParseLinkDefinition(stripped)) {
+                // The definition line has no `>` prefix, so it ends a
+                // blockquote open in the item, like every block above.
+                closeListBlockquoteIfOpen(mode)
                 mode.blankSeen = false
                 return
             }
@@ -4243,33 +4479,22 @@ private class ParserState(
                     mark("blockquote")
                     ctx.blockquoteOpen = true
                 }
-                val bqContent = stripBlockquotePrefix(stripped)
-                // Empty `>` line: end the blockquote's open paragraph (GFM §5.4
-                // example 300) — the next blockquote line starts a fresh `<p>`.
-                if (bqContent.isBlank() && ctx.blockquoteParagraphOpen) {
-                    flushInline()
-                    unmark("p")
-                    ctx.blockquoteParagraphOpen = false
+                emitListBlockquoteLine(ctx, stripBlockquotePrefix(stripped))
+                mode.blankSeen = false
+                return
+            }
+            // A non-`>` line lazily continues the blockquote's open paragraph
+            // (GFM §5.1) unless it interrupts it; anything else — including any
+            // line after a blockquote whose last block is not a paragraph —
+            // closes the blockquote.
+            if (ctx.blockquoteOpen) {
+                if (!atBlockBoundary) {
+                    emitListParagraphLineBreak(ctx)
+                    emitListParagraphLine(ctx, stripped)
                     ctx.hasContent = true
                     mode.blankSeen = false
                     return
                 }
-                if (!ctx.blockquoteParagraphOpen) {
-                    mark("p")
-                    ctx.blockquoteParagraphOpen = true
-                } else {
-                    +"\n"
-                }
-                if (bqContent.isNotBlank()) {
-                    processInlineContent(bqContent.trimEnd())
-                }
-                flushInline()
-                ctx.hasContent = true
-                mode.blankSeen = false
-                return
-            }
-            // Non-`>` line at a block boundary closes the blockquote.
-            if (ctx.blockquoteOpen && atBlockBoundary) {
                 closeListBlockquoteIfOpen(mode)
             }
         }
@@ -4283,11 +4508,11 @@ private class ParserState(
             mark("p")
             ctx.paragraphOpen = true
         } else {
-            // Soft-break between joined lines of the same paragraph.
-            +"\n"
+            // Soft (or hard, GFM §6.7) break between joined lines of the same
+            // paragraph.
+            emitListParagraphLineBreak(ctx)
         }
-        processInlineContent(stripped.trimStart().trimEnd())
-        flushInline()
+        emitListParagraphLine(ctx, stripped)
         ctx.hasContent = true
         mode.blankSeen = false
     }
@@ -5882,7 +6107,11 @@ private class ParserState(
             // run's true prev would be the resolved run's last delimiter char, but
             // tracking that adds complexity for marginal correctness gain on
             // adjacent-delimiter cases. Most cases are well-served by char.
-            prevInlineChar = char
+            // A char handed back for re-delivery (pendingDeferredChar) is not yet
+            // processed: the char before it stays the previous one, or a `_`
+            // after a flushed `<1` would see itself as the char before it and
+            // open an intraword em (`<1_000`).
+            if (pendingDeferredChar == null) prevInlineChar = char
             // If the implementation set `pendingDeferredChar`, the same char will
             // be delivered again by the chunk-loop's re-process protocol. Mark
             // that so the next call can skip duplicate label-source accumulation.
@@ -5901,6 +6130,17 @@ private class ParserState(
                 val run = inlineBuffer.toString()
                 inlineBuffer.clear()
                 if (char !in ASCII_PUNCTUATION || !openHeldRun(run, char)) +run
+            } else if (inlineBuffer.isToggleThenEmphasisRun()) {
+                // A `~~*` run held by the `\`: before a real escape both spans
+                // open (`~~*\*a*~~`), before anything else both runs are literal.
+                val toggle = inlineBuffer.substring(0, 2)
+                val stars = inlineBuffer.substring(2)
+                inlineBuffer.clear()
+                if (char in ASCII_PUNCTUATION && stars.length <= 3) {
+                    toggleInlineSpan(if (toggle[0] == '~') "del" else "mark", toggle[0], toggle, runPrevChar)
+                    runPrevChar = toggle[1]
+                    if (!openHeldRun(stars, char)) +stars
+                } else +(toggle + stars)
             }
             // If we are inside an inline HTML tag accumulation, backslashes are literal.
             if (inlineBuffer.startsWith("<")) {
@@ -5959,9 +6199,21 @@ private class ParserState(
         // Inside a link URL / image URL the backslash is buffered raw and resolved
         // by `applyBackslashEscapes` when the URL/title is finalized at `)`.
         if (char == '\\' && !code && !(inLink && inLinkUrl) && !(inImage && inLinkUrl)) {
+            // A `\` ends a pending entity ref (`&\[`): its `&body` is literal and
+            // goes out first, or the escaped char would be emitted before it.
+            if (inEntityRef) abortEntityRef()
             // Inside an inline HTML tag accumulation, the backslash is literal too —
             // preserve it in the buffer so attribute values keep `\` characters.
             if (inlineBuffer.startsWith("<")) {
+                // `<\` starts no tag or autolink, and `\` ends an email autolink
+                // candidate: the buffer is literal and the `\` an escape like any
+                // other (see canFollowInlineHtmlOpen).
+                if (inlineBuffer.length == 1 || inlineBuffer.isEmailAutolinkCandidate()) {
+                    +inlineBuffer.toString()
+                    inlineBuffer.clear()
+                    pendingDeferredChar = char
+                    return
+                }
                 inlineBuffer.append('\\')
                 return
             }
@@ -5987,7 +6239,7 @@ private class ParserState(
                 pendingDeferredChar = char
                 return
             }
-            if (inlineBuffer.toString() in ESCAPE_HELD_RUNS) {
+            if (inlineBuffer.toString() in ESCAPE_HELD_RUNS || inlineBuffer.isToggleThenEmphasisRun()) {
                 escaped = true
                 return
             }
@@ -6158,15 +6410,18 @@ private class ParserState(
         // content (so `[foo``]``](/uri)` etc. behave per spec).
         //
         // A pending non-backtick delimiter run (e.g. `*`) is resolved by
-        // `flushInlineLabelClose`, NOT routed through the standard delimiter
-        // resolver: it closes a matching span opened inside the label, else it
-        // stays literal — it never closes a span opened before the `[`.
+        // `flushInlineLabelClose`: it closes a matching span opened inside the
+        // label, else — with nothing label-local open — it may defer a close of
+        // a span opened before the `[` through `resolveEmphasisRun(mayOpen =
+        // false)`, else it stays literal.
         val backticksPending =
             inlineBuffer.isNotEmpty() && inlineBuffer.all { it == '`' }
         if ((inLink || inImage) && !inLinkRef &&
             char == ']' && !code && !math && !inlineBuffer.startsWith("<") &&
             !backticksPending
         ) {
+            // A pending entity ref ends here (`&]`), its `&body` first.
+            if (inEntityRef) abortEntityRef()
             if (linkLabelBracketDepth > 0) {
                 // Balanced `]` inside nested brackets — content.
                 linkLabelBracketDepth--
@@ -6179,7 +6434,7 @@ private class ParserState(
                 return
             }
             // Outer label close.
-            flushInlineLabelClose()
+            flushInlineLabelClose(next = char)
             linkLabelTentativeClose = true
             return
         }
@@ -6193,6 +6448,7 @@ private class ParserState(
         if ((inLink || inImage) && !inLinkRef && !inLinkUrl &&
             char == '[' && !code && !math && !inlineBuffer.startsWith("<")
         ) {
+            if (inEntityRef) abortEntityRef()
             linkLabelBracketDepth++
             if (inImage) imageAlt.append('[') else linkText.append('[')
             if (inlineBuffer.isNotEmpty()) {
@@ -6297,6 +6553,23 @@ private class ParserState(
                     }
                 }
                 return
+            } else if (inlineBuffer.length == 1 && !char.canFollowInlineHtmlOpen()) {
+                // A `<` no tag, autolink or email autolink can start with (`a < b`)
+                // is literal at once: speculating would hold the rest of the line
+                // as raw text, emphasis and code included.
+                +"<"
+                inlineBuffer.clear()
+                pendingDeferredChar = char
+                return
+            } else if (inlineBuffer.isEmailAutolinkCandidate() &&
+                !char.continuesEmailAutolinkCandidate(inlineBuffer)
+            ) {
+                // Only an email autolink starts `<1`, `<-`, `<=`; this char ends
+                // that candidate (`<3 you`, `a <- b`), so it is literal text.
+                +inlineBuffer.toString()
+                inlineBuffer.clear()
+                pendingDeferredChar = char
+                return
             } else {
                 inlineBuffer.append(char)
                 return
@@ -6349,11 +6622,44 @@ private class ParserState(
             // new-char branch below: those flush a pending run as literal text, so
             // a closing `==` right before a `~` (`~~a ==b==~~`) or a closing `~~`
             // before a `*` would never close. An *opening* run keeps its original
-            // position below (literal before `` ` ``/`*`, etc.).
+            // position below (literal before `_`, `[`, etc.).
             isPendingSpanCloser() && char != inlineBuffer[0] -> {
                 val run = inlineBuffer.toString()
                 inlineBuffer.clear()
                 toggleInlineSpan(if (run[0] == '~') "del" else "mark", run[0], run, runPrevChar)
+                pendingDeferredChar = char
+            }
+            // A `~~`/`==` run (SPAN_TOGGLE_RUNS — a single `~` stays literal)
+            // before a code span toggles like one before a letter (`~~`a`~~`,
+            // issue #133) — the branches below would flush it as literal text first.
+            char == '`' && inlineBuffer.toString() in SPAN_TOGGLE_RUNS -> {
+                val run = inlineBuffer.toString()
+                inlineBuffer.clear()
+                toggleInlineSpan(if (run[0] == '~') "del" else "mark", run[0], run, runPrevChar)
+                pendingDeferredChar = char
+            }
+            // Before an emphasis run (`~~**a**~~`) it is held with that run until
+            // the char after it is known — not before a `*` that may close an
+            // enclosing em/strong (`*a~~*`): that run is the closer's content.
+            char == '*' && inlineBuffer.toString() in SPAN_TOGGLE_RUNS &&
+                !isInlineClosable("em", '*') && !isInlineClosable("strong", '*') -> {
+                inlineBuffer.append('*')
+            }
+            // A held `~~*` / `==**` resolves on the char after the emphasis run:
+            // the span opens unless whitespace or its own delimiter follows, so
+            // an emphasis run that opens nothing (`~~*~~`) never leaves an empty
+            // span that deletes the source chars; the toggle run is literal then,
+            // as before a space. (Before a `\` the run is held further, see the
+            // escape handling.)
+            char != '*' && inlineBuffer.isToggleThenEmphasisRun() -> {
+                val toggle = inlineBuffer.substring(0, 2)
+                val stars = inlineBuffer.length - 2
+                inlineBuffer.clear()
+                if (!char.isFlankWhitespace() && char != toggle[0]) {
+                    toggleInlineSpan(if (toggle[0] == '~') "del" else "mark", toggle[0], toggle, runPrevChar)
+                } else +toggle
+                runPrevChar = toggle[1]
+                if (stars <= 3) resolveEmphasisRun('*', stars, char) else +"*".repeat(stars)
                 pendingDeferredChar = char
             }
             // Backtick run accumulation: keep appending backticks until a non-backtick
@@ -6636,9 +6942,11 @@ private class ParserState(
      * mark/sup that were opened during label parsing, leaving any outer state
      * (i.e. an em already open *before* the `[`) untouched. Called both on
      * commit (so the captured event buffer is balanced before replay inside
-     * `<a>`) and on abort (same buffer is replayed as bare events).
+     * `<a>`) and on abort (same buffer is replayed as bare events). [next] is
+     * the char after a pending delimiter run: the label's `]`, or null when the
+     * label is cut short by a block boundary.
      */
-    private suspend fun SemanticEventScope.flushInlineLabelClose() {
+    private suspend fun SemanticEventScope.flushInlineLabelClose(next: Char?) {
         if (inEntityRef) abortEntityRef()
         if (code) {
             // N=1 close: a buffered single backtick counts as the close marker;
@@ -6696,6 +7004,15 @@ private class ParserState(
         // grew by one on every render→parse round-trip (the unbounded `…)*` →
         // `…)**` instability of the Brave SERP dump).
         closeLabelLocalEmphasisRun()
+        // A leftover `*`/`_` run with nothing label-local open may still close a
+        // span opened before the `[` — deferred to a label abort like a run
+        // mid-label (`*foo [bar*]` → `<em>foo [bar</em>]`, issue #130). It never
+        // opens a span: nothing in the label is left to close it.
+        val run = pendingEmphasisRun()
+        if (run != null && canDeferOuterClose()) {
+            inlineBuffer.clear()
+            resolveEmphasisRun(run[0], run.length, next, mayOpen = false)
+        }
         // Any leftover run (no matching label-local frame) flushes as literal text
         // — same fallback the rest of the parser uses when a run can't resolve.
         if (inlineBuffer.isNotEmpty()) {
@@ -7208,7 +7525,7 @@ private class ParserState(
         // HTML opener). Those emissions must enter the capture buffer so the
         // replay is balanced; doing them after `stopCapture` would leak the
         // unmark to the downstream collector before the `[` literal.
-        flushInlineLabelClose()
+        flushInlineLabelClose(next = null)
         val labelEvents = labelEventsForAbort()
         +"["
         redirector.replay(labelEvents)
@@ -7229,7 +7546,7 @@ private class ParserState(
      * renders correctly when the image fails to resolve).
      */
     private suspend fun SemanticEventScope.abortInlineImage() {
-        flushInlineLabelClose()
+        flushInlineLabelClose(next = null)
         val labelEvents = labelEventsForAbort()
         +"!["
         redirector.replay(labelEvents)
