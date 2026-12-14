@@ -1173,12 +1173,13 @@ class ElementToSemanticEventsTest {
         document.body!!.innerHTML =
             """<ul role="presentation" style="overflow:auto;height:30px;margin:0"><li>a</li><li>b</li><li>c</li><li>d</li></ul>""" +
             """<ul role="presentation" style="overflow:hidden;height:30px;margin:0"><li>a</li><li>b</li><li>c</li><li>d</li></ul>""" +
-            """<ul role="presentation" style="overflow:auto;margin:0"><li>a</li></ul>"""
+            """<ul role="presentation" style="overflow:auto;margin:0"><li>a</li></ul>""" +
+            """<ul role="presentation" style="overflow:auto;height:30px;margin:0"><li><a href="#a">a</a></li><li><a href="#b">b</a></li><li><button>c</button></li><li><button>d</button></li></ul>"""
 
         // when
         val events = document.body!!.toSemanticEvents()
 
-        // then - only the one overflowing along an axis a user can scroll
+        // then - only the ones overflowing along an axis a user can scroll
         events sameAs semanticEvents(tagged = true) {
             "body" {
                 "ul"("role" to "presentation", "style" to "overflow:auto;height:30px;margin:0", SCROLLABLE to "true") {
@@ -1189,6 +1190,11 @@ class ElementToSemanticEventsTest {
                 }
                 "ul"("role" to "presentation", "style" to "overflow:auto;margin:0") {
                     "li" { +"a" }
+                }
+                // focusable items leave the scroller focusable, if no longer tabbable
+                "ul"("role" to "presentation", "style" to "overflow:auto;height:30px;margin:0", SCROLLABLE to "true") {
+                    "li" { "a"("href" to "#a") { +"a" } }; "li" { "a"("href" to "#b") { +"b" } }
+                    "li" { "button" { +"c" } }; "li" { "button" { +"d" } }
                 }
             }
         }

@@ -130,13 +130,20 @@ internal class CapturedDisplayReader {
 
 }
 
-// The annotations only the CDP capture writes. [AccessibilityAnnotations.REDACTED]
-// and [AccessibilityAnnotations.SCROLLABLE] are not among them: the in-page JS
-// walker writes them too (the two producers share `captureFormControl` and
-// `isUserScrollable`), while recording no display at all — taking one for a
-// capture switched a JS dump's display fallback halfway down the page.
-private val CDP_CAPTURE_ANNOTATIONS =
-    AccessibilityAnnotations.ALL + AccessibilityAnnotations.REF - AccessibilityAnnotations.SCROLLABLE
+// The annotations only the CDP capture writes, listed rather than derived from
+// [AccessibilityAnnotations.ALL]: an annotation the in-page JS walker writes too
+// must not be among them — taking one for a capture switched a JS dump's display
+// fallback halfway down the page — so a new one joins only once it is known to
+// be CDP-only. [AccessibilityAnnotations.REDACTED] and
+// [AccessibilityAnnotations.SCROLLABLE] are written by both producers (they share
+// `captureFormControl` and `isUserScrollable`).
+private val CDP_CAPTURE_ANNOTATIONS = setOf(
+    AccessibilityAnnotations.ROLE,
+    AccessibilityAnnotations.DISPLAY,
+    AccessibilityAnnotations.VISIBILITY,
+    AccessibilityAnnotations.IGNORED,
+    AccessibilityAnnotations.REF,
+)
 
 /**
  * Whether this element shows that an *unmarked* stream is a CDP capture (see

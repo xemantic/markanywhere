@@ -946,12 +946,7 @@ private suspend fun MatcherScope.passThrough(
     insidePopup: Boolean = false,
     blockified: Boolean = false
 ) {
-    val kept = event.attributes.filterKeys {
-        it != AccessibilityAnnotations.ROLE &&
-            it != AccessibilityAnnotations.VISIBILITY &&
-            it != AccessibilityAnnotations.IGNORED &&
-            it != AccessibilityAnnotations.SCROLLABLE
-    }
+    val kept = event.attributes.filterKeys { it !in CONSUMED_ANNOTATIONS }
     val attributes =
         if (insidePopup) {
             when (val display = event.uaDefaultDisplay(blockified)) {
@@ -965,6 +960,10 @@ private suspend fun MatcherScope.passThrough(
         event.name(attributes) { children(childMode) }
     }
 }
+
+// Every verdict annotation but the display, which the operators downstream
+// still read — derived, so an annotation added to the set is stripped too.
+private val CONSUMED_ANNOTATIONS = AccessibilityAnnotations.ALL - AccessibilityAnnotations.DISPLAY
 
 /**
  * The display the UA stylesheet lays this element out with, read the same way

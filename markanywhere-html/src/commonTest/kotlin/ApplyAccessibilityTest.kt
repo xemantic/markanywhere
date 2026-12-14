@@ -2285,6 +2285,54 @@ class ApplyAccessibilityTest {
     }
 
     @Test
+    fun `should ignore a presentation role on a scroll container of links`() = runTest {
+        // given — focusable items take a scroller out of the tab order, but
+        // the role conflict rule asks for focusability, not tabbability, so
+        // Chrome still keeps the list (verified live)
+        val input = semanticEvents(tagged = true) {
+            "ul"("role" to "presentation", AccessibilityAnnotations.SCROLLABLE to "true") {
+                "li" { "a"("href" to "/a") { +"A" } }
+                "li" { "button" { +"B" } }
+            }
+        }
+
+        // when
+        val output = input.applyAccessibility()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "ul" {
+                "li" { "a"("href" to "/a") { +"A" } }
+                "li" { "button" { +"B" } }
+            }
+        }
+    }
+
+    @Test
+    fun `should strip every verdict annotation but the display`() = runTest {
+        // given — one element carrying each annotation the capture reserves
+        val annotations = AccessibilityAnnotations.ALL.associateWith { name ->
+            when (name) {
+                AccessibilityAnnotations.DISPLAY -> "block"
+                AccessibilityAnnotations.VISIBILITY -> "visible"
+                AccessibilityAnnotations.ROLE -> "generic"
+                AccessibilityAnnotations.IGNORED -> "false"
+                else -> "true"
+            }
+        }
+        val input = semanticEvents(tagged = true) {
+            "div"(annotations + ("id" to "x")) { +"A" }
+        }
+
+        // when
+        val output = input.applyAccessibility().toList()
+
+        // then — only the display is left for the operators downstream
+        val div = output.first() as SemanticEvent.Mark
+        assert(div.attributes == mapOf("id" to "x", AccessibilityAnnotations.DISPLAY to "block"))
+    }
+
+    @Test
     fun `should demote an item whose own role has no recognised token`() = runTest {
         // given — a browser drops an unrecognised role token, so an item
         // whose role holds no other has no explicit role and inherits its

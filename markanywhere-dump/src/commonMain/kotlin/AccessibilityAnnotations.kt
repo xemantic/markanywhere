@@ -98,7 +98,9 @@ public object AccessibilityAnnotations {
      * focusable — Chrome keeps a `<ul role="presentation">` that scrolls a
      * list — yet Blink's accessibility tree does not report it focusable, so
      * neither the ref nor the markup says so. Both producers record it, by
-     * the same rule.
+     * the same rule — so a JS-walker stream rendered without the
+     * `markanywhere-html` operators that strip [ALL] carries it as an
+     * attribute, as it carries [REDACTED].
      */
     public const val SCROLLABLE: String = "data-markanywhere-scrollable"
 
