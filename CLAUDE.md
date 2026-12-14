@@ -708,6 +708,16 @@ If the fix is bounded (one inline construct, one or two lines of lookahead), it'
 - A test belongs in `markanywhere-xml`'s shared `XmlParserTest` suite **only when both engines pass it** — run `:markanywhere-xml:jvmTest` first, or one engine's behaviour silently becomes the contract.
   Before calling an engine difference a bug or a divergence, probe what the JDK StAX actually does with a scratch test — its documentation does not say, and every behaviour found so far surprised (see *Well-formedness* in the `XmlParser` KDoc, `MarkanywhereXmlParser.readDoctype` and the latency paragraph of `StaxXmlParser`).
 
+- `markanywhere-compose`'s build differs from every other module in four places, each forced by Compose Multiplatform (1.13):
+  (1) it adds Google's Maven repository (restricted to `androidx.*`), since Compose depends on Jetpack artifacts published nowhere else;
+  (2) it applies the `org.jetbrains.compose` Gradle plugin although its dependencies are declared directly (the plugin's `compose.*` accessors are deprecated) — only the plugin unpacks the Skiko runtime (`skiko.mjs`) the js/wasmJs test bundles import, and it then *requires* `binaries.executable()` on both web targets (CMP-4906), which is why `kotlin-js-store/yarn.lock` carries webpack dev-server tooling;
+  (3) it declares no `macosArm64` although Compose publishes it — the plugin fails the build on native macOS as experimental;
+  (4) the desktop UI tests need the host's Skiko runtime (`desktop-jvm-<os>-<arch>`, what `compose.desktop.currentOs` resolves), picked in the build script.
+  Compose UI tests (`runComposeUiTest`, the v2 API) live in `jvmTest`; `commonTest` holds only model tests, which also run in the browser.
+- A `Flow<SemanticEvent>` handed to `rememberMarkanywhereState` / `Markanywhere(events)` must be the **same instance across recompositions**: `remember(events)` restarts the stream for a new flow, and every published snapshot recomposes the caller, so a flow built in the composable body (`events.consumeAsFlow()` / `source.parse()` inline) loops forever — in a UI test it surfaces as `waitForIdle: timeout` inside `setContent`, which first looked like a Compose bug about `launch` inside `LaunchedEffect` (it was not).
+- `MarkanywhereDocumentBuilder` keeps a closed block's snapshot by invalidating, *before* applying each event, the cached snapshot of every node on the frame stack: whatever an event changes is either on the open path right then or created by it.
+  An `Unmark` changes the node it pops (a span's end, an implicit paragraph closed), so invalidating *after* the event would miss it — the reason the order matters.
+
 ## Test conventions
 
 - **TDD first — always.**

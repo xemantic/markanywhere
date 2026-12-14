@@ -1,0 +1,569 @@
+public abstract interface class com/xemantic/markanywhere/compose/Block {
+	public abstract fun getId ()I
+}
+
+public final class com/xemantic/markanywhere/compose/BlockQuote : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (ILjava/util/List;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (ILjava/util/List;)Lcom/xemantic/markanywhere/compose/BlockQuote;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/BlockQuote;ILjava/util/List;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/BlockQuote;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlocks ()Ljava/util/List;
+	public fun getId ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/CellAlignment : java/lang/Enum {
+	public static final field CENTER Lcom/xemantic/markanywhere/compose/CellAlignment;
+	public static final field LEFT Lcom/xemantic/markanywhere/compose/CellAlignment;
+	public static final field RIGHT Lcom/xemantic/markanywhere/compose/CellAlignment;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/xemantic/markanywhere/compose/CellAlignment;
+	public static fun values ()[Lcom/xemantic/markanywhere/compose/CellAlignment;
+}
+
+public final class com/xemantic/markanywhere/compose/CodeBlock : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;Ljava/lang/String;)Lcom/xemantic/markanywhere/compose/CodeBlock;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/CodeBlock;ILjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/CodeBlock;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/String;
+	public fun getId ()I
+	public final fun getLanguage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/xemantic/markanywhere/compose/CodeHighlighter {
+	public abstract fun highlight (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/xemantic/markanywhere/compose/FollowListEndKt {
+	public static final fun FollowListEnd (Landroidx/compose/foundation/lazy/LazyListState;Ljava/lang/Object;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class com/xemantic/markanywhere/compose/FrontMatter : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (ILjava/util/List;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (ILjava/util/List;)Lcom/xemantic/markanywhere/compose/FrontMatter;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/FrontMatter;ILjava/util/List;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/FrontMatter;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEntries ()Ljava/util/List;
+	public fun getId ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/FrontMatterEntry {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/xemantic/markanywhere/compose/FrontMatterEntry;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/FrontMatterEntry;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/FrontMatterEntry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChildren ()Ljava/util/List;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/Heading : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (IILcom/xemantic/markanywhere/compose/InlineContent;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Lcom/xemantic/markanywhere/compose/InlineContent;
+	public final fun copy (IILcom/xemantic/markanywhere/compose/InlineContent;)Lcom/xemantic/markanywhere/compose/Heading;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/Heading;IILcom/xemantic/markanywhere/compose/InlineContent;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/Heading;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContent ()Lcom/xemantic/markanywhere/compose/InlineContent;
+	public fun getId ()I
+	public final fun getLevel ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/HtmlBlock : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (ILjava/lang/String;Ljava/util/Map;Ljava/util/List;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (ILjava/lang/String;Ljava/util/Map;Ljava/util/List;)Lcom/xemantic/markanywhere/compose/HtmlBlock;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/HtmlBlock;ILjava/lang/String;Ljava/util/Map;Ljava/util/List;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/HtmlBlock;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttributes ()Ljava/util/Map;
+	public final fun getBlocks ()Ljava/util/List;
+	public fun getId ()I
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineContent {
+	public static final field $stable I
+	public static final field Companion Lcom/xemantic/markanywhere/compose/InlineContent$Companion;
+	public static final field OBJECT_REPLACEMENT_CHARACTER C
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lcom/xemantic/markanywhere/compose/InlineContent;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/InlineContent;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/InlineContent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSpans ()Ljava/util/List;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineContent$Companion {
+	public final fun getEMPTY ()Lcom/xemantic/markanywhere/compose/InlineContent;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineSpan {
+	public static final field $stable I
+	public fun <init> (IILcom/xemantic/markanywhere/compose/InlineStyle;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Lcom/xemantic/markanywhere/compose/InlineStyle;
+	public final fun copy (IILcom/xemantic/markanywhere/compose/InlineStyle;)Lcom/xemantic/markanywhere/compose/InlineSpan;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/InlineSpan;IILcom/xemantic/markanywhere/compose/InlineStyle;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/InlineSpan;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd ()I
+	public final fun getStart ()I
+	public final fun getStyle ()Lcom/xemantic/markanywhere/compose/InlineStyle;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/xemantic/markanywhere/compose/InlineStyle {
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Code : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/InlineStyle$Code;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Emphasis : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/InlineStyle$Emphasis;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Highlight : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/InlineStyle$Highlight;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Image : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/xemantic/markanywhere/compose/InlineStyle$Image;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/InlineStyle$Image;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/InlineStyle$Image;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlt ()Ljava/lang/String;
+	public final fun getSrc ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Link : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/xemantic/markanywhere/compose/InlineStyle$Link;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/InlineStyle$Link;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/InlineStyle$Link;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHref ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Math : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/InlineStyle$Math;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Strikethrough : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/InlineStyle$Strikethrough;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Strong : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/InlineStyle$Strong;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Subscript : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/InlineStyle$Subscript;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Superscript : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/InlineStyle$Superscript;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/InlineStyle$Underline : com/xemantic/markanywhere/compose/InlineStyle {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/InlineStyle$Underline;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/ListBlock : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (IZILjava/util/List;)V
+	public final fun component1 ()I
+	public final fun component2 ()Z
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (IZILjava/util/List;)Lcom/xemantic/markanywhere/compose/ListBlock;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/ListBlock;IZILjava/util/List;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/ListBlock;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getId ()I
+	public final fun getItems ()Ljava/util/List;
+	public final fun getOrdered ()Z
+	public final fun getStart ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/ListItem {
+	public static final field $stable I
+	public fun <init> (ILjava/lang/Boolean;Ljava/util/List;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/Boolean;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (ILjava/lang/Boolean;Ljava/util/List;)Lcom/xemantic/markanywhere/compose/ListItem;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/ListItem;ILjava/lang/Boolean;Ljava/util/List;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/ListItem;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlocks ()Ljava/util/List;
+	public final fun getChecked ()Ljava/lang/Boolean;
+	public final fun getId ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/Markanywhere {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/Markanywhere;
+	public final fun getComponents (Landroidx/compose/runtime/Composer;I)Lcom/xemantic/markanywhere/compose/MarkanywhereComponents;
+	public final fun getOnLinkClick (Landroidx/compose/runtime/Composer;I)Lkotlin/jvm/functions/Function1;
+	public final fun getStyle (Landroidx/compose/runtime/Composer;I)Lcom/xemantic/markanywhere/compose/MarkanywhereStyle;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereBlocksKt {
+	public static final fun MarkanywhereBlockQuote (Lcom/xemantic/markanywhere/compose/BlockQuote;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MarkanywhereCodeBlock (Lcom/xemantic/markanywhere/compose/CodeBlock;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MarkanywhereFrontMatter (Lcom/xemantic/markanywhere/compose/FrontMatter;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MarkanywhereHeading (Lcom/xemantic/markanywhere/compose/Heading;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MarkanywhereHtmlBlock (Lcom/xemantic/markanywhere/compose/HtmlBlock;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MarkanywhereImage (Lcom/xemantic/markanywhere/compose/InlineStyle$Image;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MarkanywhereMathBlock (Lcom/xemantic/markanywhere/compose/MathBlock;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MarkanywhereParagraph (Lcom/xemantic/markanywhere/compose/Paragraph;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MarkanywhereThematicBreak (Lcom/xemantic/markanywhere/compose/ThematicBreak;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereComponents {
+	public static final field $stable I
+	public static final field Companion Lcom/xemantic/markanywhere/compose/MarkanywhereComponents$Companion;
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;Lcom/xemantic/markanywhere/compose/CodeHighlighter;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;Lcom/xemantic/markanywhere/compose/CodeHighlighter;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lkotlin/jvm/functions/Function3;
+	public final fun component10 ()Lkotlin/jvm/functions/Function3;
+	public final fun component11 ()Lkotlin/jvm/functions/Function4;
+	public final fun component12 ()Lcom/xemantic/markanywhere/compose/CodeHighlighter;
+	public final fun component2 ()Lkotlin/jvm/functions/Function3;
+	public final fun component3 ()Lkotlin/jvm/functions/Function3;
+	public final fun component4 ()Lkotlin/jvm/functions/Function3;
+	public final fun component5 ()Lkotlin/jvm/functions/Function3;
+	public final fun component6 ()Lkotlin/jvm/functions/Function3;
+	public final fun component7 ()Lkotlin/jvm/functions/Function3;
+	public final fun component8 ()Lkotlin/jvm/functions/Function3;
+	public final fun component9 ()Lkotlin/jvm/functions/Function3;
+	public final fun copy (Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;Lcom/xemantic/markanywhere/compose/CodeHighlighter;)Lcom/xemantic/markanywhere/compose/MarkanywhereComponents;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/MarkanywhereComponents;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function4;Lcom/xemantic/markanywhere/compose/CodeHighlighter;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/MarkanywhereComponents;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlockQuote ()Lkotlin/jvm/functions/Function3;
+	public final fun getCodeBlock ()Lkotlin/jvm/functions/Function3;
+	public final fun getCodeHighlighter ()Lcom/xemantic/markanywhere/compose/CodeHighlighter;
+	public final fun getFrontMatter ()Lkotlin/jvm/functions/Function3;
+	public final fun getHeading ()Lkotlin/jvm/functions/Function3;
+	public final fun getHtml ()Lkotlin/jvm/functions/Function3;
+	public final fun getImage ()Lkotlin/jvm/functions/Function4;
+	public final fun getList ()Lkotlin/jvm/functions/Function3;
+	public final fun getMathBlock ()Lkotlin/jvm/functions/Function3;
+	public final fun getParagraph ()Lkotlin/jvm/functions/Function3;
+	public final fun getTable ()Lkotlin/jvm/functions/Function3;
+	public final fun getThematicBreak ()Lkotlin/jvm/functions/Function3;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereComponents$Companion {
+	public final fun getDefault ()Lcom/xemantic/markanywhere/compose/MarkanywhereComponents;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/xemantic/markanywhere/compose/MarkanywhereDefaults;
+	public final fun style (Landroidx/compose/runtime/Composer;I)Lcom/xemantic/markanywhere/compose/MarkanywhereStyle;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereDocument {
+	public static final field $stable I
+	public static final field Companion Lcom/xemantic/markanywhere/compose/MarkanywhereDocument$Companion;
+	public fun <init> (Ljava/util/List;Z)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/util/List;Z)Lcom/xemantic/markanywhere/compose/MarkanywhereDocument;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/MarkanywhereDocument;Ljava/util/List;ZILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/MarkanywhereDocument;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlocks ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isComplete ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereDocument$Companion {
+	public final fun getEMPTY ()Lcom/xemantic/markanywhere/compose/MarkanywhereDocument;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereDocumentBuilder {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun accept (Lcom/xemantic/markanywhere/SemanticEvent;)V
+	public final fun complete ()V
+	public final fun snapshot ()Lcom/xemantic/markanywhere/compose/MarkanywhereDocument;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereDocumentBuilderKt {
+	public static final fun asMarkanywhereDocuments (Lkotlinx/coroutines/flow/Flow;)Lkotlinx/coroutines/flow/Flow;
+	public static final fun toMarkanywhereDocument (Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereKt {
+	public static final fun Markanywhere (Lcom/xemantic/markanywhere/compose/MarkanywhereDocument;Landroidx/compose/ui/Modifier;Lcom/xemantic/markanywhere/compose/MarkanywhereStyle;Lcom/xemantic/markanywhere/compose/MarkanywhereComponents;Lkotlin/jvm/functions/Function1;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun Markanywhere (Lkotlinx/coroutines/flow/Flow;Landroidx/compose/ui/Modifier;Lcom/xemantic/markanywhere/compose/MarkanywhereStyle;Lcom/xemantic/markanywhere/compose/MarkanywhereComponents;Lkotlin/jvm/functions/Function1;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun MarkanywhereBlock (Lcom/xemantic/markanywhere/compose/Block;Landroidx/compose/runtime/Composer;I)V
+	public static final fun MarkanywhereBlocks-6a0pyJM (Ljava/util/List;Landroidx/compose/ui/Modifier;FLandroidx/compose/runtime/Composer;II)V
+	public static final fun ProvideMarkanywhere (Lcom/xemantic/markanywhere/compose/MarkanywhereStyle;Lcom/xemantic/markanywhere/compose/MarkanywhereComponents;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun markanywhere (Landroidx/compose/foundation/lazy/LazyListScope;Lcom/xemantic/markanywhere/compose/MarkanywhereDocument;Ljava/lang/Object;)V
+	public static synthetic fun markanywhere$default (Landroidx/compose/foundation/lazy/LazyListScope;Lcom/xemantic/markanywhere/compose/MarkanywhereDocument;Ljava/lang/Object;ILjava/lang/Object;)V
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereListKt {
+	public static final fun MarkanywhereList (Lcom/xemantic/markanywhere/compose/ListBlock;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereState {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun consume (Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getDocument ()Lcom/xemantic/markanywhere/compose/MarkanywhereDocument;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereStateKt {
+	public static final fun rememberMarkanywhereState (Lkotlinx/coroutines/flow/Flow;Landroidx/compose/runtime/Composer;I)Lcom/xemantic/markanywhere/compose/MarkanywhereState;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereStyle {
+	public static final field $stable I
+	public synthetic fun <init> (Landroidx/compose/ui/text/TextStyle;Ljava/util/List;Landroidx/compose/ui/text/SpanStyle;Landroidx/compose/ui/text/SpanStyle;Landroidx/compose/ui/text/TextLinkStyles;Landroidx/compose/ui/text/TextStyle;JLandroidx/compose/ui/graphics/Shape;Landroidx/compose/foundation/layout/PaddingValues;JFFJJFJLandroidx/compose/foundation/layout/PaddingValues;FFFFFJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Landroidx/compose/ui/text/TextStyle;
+	public final fun component10-0d7_KjU ()J
+	public final fun component11-D9Ej5fM ()F
+	public final fun component12-D9Ej5fM ()F
+	public final fun component13-0d7_KjU ()J
+	public final fun component14-0d7_KjU ()J
+	public final fun component15-D9Ej5fM ()F
+	public final fun component16-0d7_KjU ()J
+	public final fun component17 ()Landroidx/compose/foundation/layout/PaddingValues;
+	public final fun component18-D9Ej5fM ()F
+	public final fun component19-D9Ej5fM ()F
+	public final fun component2 ()Ljava/util/List;
+	public final fun component20-D9Ej5fM ()F
+	public final fun component21-D9Ej5fM ()F
+	public final fun component22-D9Ej5fM ()F
+	public final fun component23-0d7_KjU ()J
+	public final fun component24-XSAIIZE ()J
+	public final fun component3 ()Landroidx/compose/ui/text/SpanStyle;
+	public final fun component4 ()Landroidx/compose/ui/text/SpanStyle;
+	public final fun component5 ()Landroidx/compose/ui/text/TextLinkStyles;
+	public final fun component6 ()Landroidx/compose/ui/text/TextStyle;
+	public final fun component7-0d7_KjU ()J
+	public final fun component8 ()Landroidx/compose/ui/graphics/Shape;
+	public final fun component9 ()Landroidx/compose/foundation/layout/PaddingValues;
+	public final fun copy-CXJOg58 (Landroidx/compose/ui/text/TextStyle;Ljava/util/List;Landroidx/compose/ui/text/SpanStyle;Landroidx/compose/ui/text/SpanStyle;Landroidx/compose/ui/text/TextLinkStyles;Landroidx/compose/ui/text/TextStyle;JLandroidx/compose/ui/graphics/Shape;Landroidx/compose/foundation/layout/PaddingValues;JFFJJFJLandroidx/compose/foundation/layout/PaddingValues;FFFFFJJ)Lcom/xemantic/markanywhere/compose/MarkanywhereStyle;
+	public static synthetic fun copy-CXJOg58$default (Lcom/xemantic/markanywhere/compose/MarkanywhereStyle;Landroidx/compose/ui/text/TextStyle;Ljava/util/List;Landroidx/compose/ui/text/SpanStyle;Landroidx/compose/ui/text/SpanStyle;Landroidx/compose/ui/text/TextLinkStyles;Landroidx/compose/ui/text/TextStyle;JLandroidx/compose/ui/graphics/Shape;Landroidx/compose/foundation/layout/PaddingValues;JFFJJFJLandroidx/compose/foundation/layout/PaddingValues;FFFFFJJILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/MarkanywhereStyle;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlockSpacing-D9Ej5fM ()F
+	public final fun getCodeBlock ()Landroidx/compose/ui/text/TextStyle;
+	public final fun getCodeBlockBackground-0d7_KjU ()J
+	public final fun getCodeBlockPadding ()Landroidx/compose/foundation/layout/PaddingValues;
+	public final fun getCodeBlockShape ()Landroidx/compose/ui/graphics/Shape;
+	public final fun getDividerColor-0d7_KjU ()J
+	public final fun getHeadings ()Ljava/util/List;
+	public final fun getHighlight ()Landroidx/compose/ui/text/SpanStyle;
+	public final fun getInlineCode ()Landroidx/compose/ui/text/SpanStyle;
+	public final fun getInlineImageSize-XSAIIZE ()J
+	public final fun getLinks ()Landroidx/compose/ui/text/TextLinkStyles;
+	public final fun getListItemSpacing-D9Ej5fM ()F
+	public final fun getListMarkerGap-D9Ej5fM ()F
+	public final fun getQuoteBarColor-0d7_KjU ()J
+	public final fun getQuoteBarWidth-D9Ej5fM ()F
+	public final fun getQuoteContentColor-0d7_KjU ()J
+	public final fun getQuoteIndent-D9Ej5fM ()F
+	public final fun getTableBorderColor-0d7_KjU ()J
+	public final fun getTableBorderWidth-D9Ej5fM ()F
+	public final fun getTableCellPadding ()Landroidx/compose/foundation/layout/PaddingValues;
+	public final fun getTableHeaderBackground-0d7_KjU ()J
+	public final fun getTableMaxColumnWidth-D9Ej5fM ()F
+	public final fun getTableMinColumnWidth-D9Ej5fM ()F
+	public final fun getText ()Landroidx/compose/ui/text/TextStyle;
+	public fun hashCode ()I
+	public final fun heading (I)Landroidx/compose/ui/text/TextStyle;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereTableKt {
+	public static final fun MarkanywhereTable (Lcom/xemantic/markanywhere/compose/Table;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/xemantic/markanywhere/compose/MarkanywhereTextKt {
+	public static final fun MarkanywhereText (Lcom/xemantic/markanywhere/compose/InlineContent;Landroidx/compose/ui/text/TextStyle;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/xemantic/markanywhere/compose/MathBlock : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (ILjava/lang/String;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;)Lcom/xemantic/markanywhere/compose/MathBlock;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/MathBlock;ILjava/lang/String;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/MathBlock;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getId ()I
+	public final fun getTex ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/Paragraph : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (ILcom/xemantic/markanywhere/compose/InlineContent;)V
+	public final fun component1 ()I
+	public final fun component2 ()Lcom/xemantic/markanywhere/compose/InlineContent;
+	public final fun copy (ILcom/xemantic/markanywhere/compose/InlineContent;)Lcom/xemantic/markanywhere/compose/Paragraph;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/Paragraph;ILcom/xemantic/markanywhere/compose/InlineContent;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/Paragraph;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContent ()Lcom/xemantic/markanywhere/compose/InlineContent;
+	public fun getId ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/Table : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (IILjava/util/List;Ljava/util/List;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (IILjava/util/List;Ljava/util/List;)Lcom/xemantic/markanywhere/compose/Table;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/Table;IILjava/util/List;Ljava/util/List;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/Table;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()Ljava/util/List;
+	public final fun getColumnCount ()I
+	public final fun getHeader ()Ljava/util/List;
+	public fun getId ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/TableCell {
+	public static final field $stable I
+	public fun <init> (Lcom/xemantic/markanywhere/compose/InlineContent;ZLcom/xemantic/markanywhere/compose/CellAlignment;)V
+	public final fun component1 ()Lcom/xemantic/markanywhere/compose/InlineContent;
+	public final fun component2 ()Z
+	public final fun component3 ()Lcom/xemantic/markanywhere/compose/CellAlignment;
+	public final fun copy (Lcom/xemantic/markanywhere/compose/InlineContent;ZLcom/xemantic/markanywhere/compose/CellAlignment;)Lcom/xemantic/markanywhere/compose/TableCell;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/TableCell;Lcom/xemantic/markanywhere/compose/InlineContent;ZLcom/xemantic/markanywhere/compose/CellAlignment;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/TableCell;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlignment ()Lcom/xemantic/markanywhere/compose/CellAlignment;
+	public final fun getContent ()Lcom/xemantic/markanywhere/compose/InlineContent;
+	public fun hashCode ()I
+	public final fun isHeader ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/TableRow {
+	public static final field $stable I
+	public fun <init> (ILjava/util/List;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (ILjava/util/List;)Lcom/xemantic/markanywhere/compose/TableRow;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/TableRow;ILjava/util/List;ILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/TableRow;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCells ()Ljava/util/List;
+	public final fun getId ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/xemantic/markanywhere/compose/ThematicBreak : com/xemantic/markanywhere/compose/Block {
+	public static final field $stable I
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lcom/xemantic/markanywhere/compose/ThematicBreak;
+	public static synthetic fun copy$default (Lcom/xemantic/markanywhere/compose/ThematicBreak;IILjava/lang/Object;)Lcom/xemantic/markanywhere/compose/ThematicBreak;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getId ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+

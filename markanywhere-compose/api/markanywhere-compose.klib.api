@@ -1,0 +1,693 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js, wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.xemantic.markanywhere:markanywhere-compose>
+final enum class com.xemantic.markanywhere.compose/CellAlignment : kotlin/Enum<com.xemantic.markanywhere.compose/CellAlignment> { // com.xemantic.markanywhere.compose/CellAlignment|null[0]
+    enum entry CENTER // com.xemantic.markanywhere.compose/CellAlignment.CENTER|null[0]
+    enum entry LEFT // com.xemantic.markanywhere.compose/CellAlignment.LEFT|null[0]
+    enum entry RIGHT // com.xemantic.markanywhere.compose/CellAlignment.RIGHT|null[0]
+
+    final val entries // com.xemantic.markanywhere.compose/CellAlignment.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.xemantic.markanywhere.compose/CellAlignment> // com.xemantic.markanywhere.compose/CellAlignment.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.xemantic.markanywhere.compose/CellAlignment // com.xemantic.markanywhere.compose/CellAlignment.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.xemantic.markanywhere.compose/CellAlignment> // com.xemantic.markanywhere.compose/CellAlignment.values|values#static(){}[0]
+}
+
+abstract fun interface com.xemantic.markanywhere.compose/CodeHighlighter { // com.xemantic.markanywhere.compose/CodeHighlighter|null[0]
+    abstract suspend fun highlight(kotlin/String, kotlin/String?): androidx.compose.ui.text/AnnotatedString // com.xemantic.markanywhere.compose/CodeHighlighter.highlight|highlight(kotlin.String;kotlin.String?){}[0]
+}
+
+sealed interface com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/Block|null[0]
+    abstract val id // com.xemantic.markanywhere.compose/Block.id|{}id[0]
+        abstract fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/Block.id.<get-id>|<get-id>(){}[0]
+}
+
+sealed interface com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle|null[0]
+    final class Image : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Image|null[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/String?) // com.xemantic.markanywhere.compose/InlineStyle.Image.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?){}[0]
+
+        final val alt // com.xemantic.markanywhere.compose/InlineStyle.Image.alt|{}alt[0]
+            final fun <get-alt>(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Image.alt.<get-alt>|<get-alt>(){}[0]
+        final val src // com.xemantic.markanywhere.compose/InlineStyle.Image.src|{}src[0]
+            final fun <get-src>(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Image.src.<get-src>|<get-src>(){}[0]
+        final val title // com.xemantic.markanywhere.compose/InlineStyle.Image.title|{}title[0]
+            final fun <get-title>(): kotlin/String? // com.xemantic.markanywhere.compose/InlineStyle.Image.title.<get-title>|<get-title>(){}[0]
+
+        final fun component1(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Image.component1|component1(){}[0]
+        final fun component2(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Image.component2|component2(){}[0]
+        final fun component3(): kotlin/String? // com.xemantic.markanywhere.compose/InlineStyle.Image.component3|component3(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String? = ...): com.xemantic.markanywhere.compose/InlineStyle.Image // com.xemantic.markanywhere.compose/InlineStyle.Image.copy|copy(kotlin.String;kotlin.String;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Image.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Image.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Image.toString|toString(){}[0]
+    }
+
+    final class Link : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Link|null[0]
+        constructor <init>(kotlin/String, kotlin/String?) // com.xemantic.markanywhere.compose/InlineStyle.Link.<init>|<init>(kotlin.String;kotlin.String?){}[0]
+
+        final val href // com.xemantic.markanywhere.compose/InlineStyle.Link.href|{}href[0]
+            final fun <get-href>(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Link.href.<get-href>|<get-href>(){}[0]
+        final val title // com.xemantic.markanywhere.compose/InlineStyle.Link.title|{}title[0]
+            final fun <get-title>(): kotlin/String? // com.xemantic.markanywhere.compose/InlineStyle.Link.title.<get-title>|<get-title>(){}[0]
+
+        final fun component1(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Link.component1|component1(){}[0]
+        final fun component2(): kotlin/String? // com.xemantic.markanywhere.compose/InlineStyle.Link.component2|component2(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String? = ...): com.xemantic.markanywhere.compose/InlineStyle.Link // com.xemantic.markanywhere.compose/InlineStyle.Link.copy|copy(kotlin.String;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Link.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Link.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Link.toString|toString(){}[0]
+    }
+
+    final object Code : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Code|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Code.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Code.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Code.toString|toString(){}[0]
+    }
+
+    final object Emphasis : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Emphasis|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Emphasis.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Emphasis.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Emphasis.toString|toString(){}[0]
+    }
+
+    final object Highlight : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Highlight|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Highlight.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Highlight.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Highlight.toString|toString(){}[0]
+    }
+
+    final object Math : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Math|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Math.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Math.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Math.toString|toString(){}[0]
+    }
+
+    final object Strikethrough : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Strikethrough|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Strikethrough.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Strikethrough.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Strikethrough.toString|toString(){}[0]
+    }
+
+    final object Strong : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Strong|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Strong.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Strong.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Strong.toString|toString(){}[0]
+    }
+
+    final object Subscript : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Subscript|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Subscript.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Subscript.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Subscript.toString|toString(){}[0]
+    }
+
+    final object Superscript : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Superscript|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Superscript.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Superscript.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Superscript.toString|toString(){}[0]
+    }
+
+    final object Underline : com.xemantic.markanywhere.compose/InlineStyle { // com.xemantic.markanywhere.compose/InlineStyle.Underline|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineStyle.Underline.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineStyle.Underline.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineStyle.Underline.toString|toString(){}[0]
+    }
+}
+
+final class com.xemantic.markanywhere.compose/BlockQuote : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/BlockQuote|null[0]
+    constructor <init>(kotlin/Int, kotlin.collections/List<com.xemantic.markanywhere.compose/Block>) // com.xemantic.markanywhere.compose/BlockQuote.<init>|<init>(kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.Block>){}[0]
+
+    final val blocks // com.xemantic.markanywhere.compose/BlockQuote.blocks|{}blocks[0]
+        final fun <get-blocks>(): kotlin.collections/List<com.xemantic.markanywhere.compose/Block> // com.xemantic.markanywhere.compose/BlockQuote.blocks.<get-blocks>|<get-blocks>(){}[0]
+    final val id // com.xemantic.markanywhere.compose/BlockQuote.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/BlockQuote.id.<get-id>|<get-id>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/BlockQuote.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<com.xemantic.markanywhere.compose/Block> // com.xemantic.markanywhere.compose/BlockQuote.component2|component2(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/Block> = ...): com.xemantic.markanywhere.compose/BlockQuote // com.xemantic.markanywhere.compose/BlockQuote.copy|copy(kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.Block>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/BlockQuote.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/BlockQuote.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/BlockQuote.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/CodeBlock : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/CodeBlock|null[0]
+    constructor <init>(kotlin/Int, kotlin/String, kotlin/String?) // com.xemantic.markanywhere.compose/CodeBlock.<init>|<init>(kotlin.Int;kotlin.String;kotlin.String?){}[0]
+
+    final val code // com.xemantic.markanywhere.compose/CodeBlock.code|{}code[0]
+        final fun <get-code>(): kotlin/String // com.xemantic.markanywhere.compose/CodeBlock.code.<get-code>|<get-code>(){}[0]
+    final val id // com.xemantic.markanywhere.compose/CodeBlock.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/CodeBlock.id.<get-id>|<get-id>(){}[0]
+    final val language // com.xemantic.markanywhere.compose/CodeBlock.language|{}language[0]
+        final fun <get-language>(): kotlin/String? // com.xemantic.markanywhere.compose/CodeBlock.language.<get-language>|<get-language>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/CodeBlock.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.xemantic.markanywhere.compose/CodeBlock.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.xemantic.markanywhere.compose/CodeBlock.component3|component3(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/String = ..., kotlin/String? = ...): com.xemantic.markanywhere.compose/CodeBlock // com.xemantic.markanywhere.compose/CodeBlock.copy|copy(kotlin.Int;kotlin.String;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/CodeBlock.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/CodeBlock.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/CodeBlock.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/FrontMatter : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/FrontMatter|null[0]
+    constructor <init>(kotlin/Int, kotlin.collections/List<com.xemantic.markanywhere.compose/FrontMatterEntry>) // com.xemantic.markanywhere.compose/FrontMatter.<init>|<init>(kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.FrontMatterEntry>){}[0]
+
+    final val entries // com.xemantic.markanywhere.compose/FrontMatter.entries|{}entries[0]
+        final fun <get-entries>(): kotlin.collections/List<com.xemantic.markanywhere.compose/FrontMatterEntry> // com.xemantic.markanywhere.compose/FrontMatter.entries.<get-entries>|<get-entries>(){}[0]
+    final val id // com.xemantic.markanywhere.compose/FrontMatter.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/FrontMatter.id.<get-id>|<get-id>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/FrontMatter.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<com.xemantic.markanywhere.compose/FrontMatterEntry> // com.xemantic.markanywhere.compose/FrontMatter.component2|component2(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/FrontMatterEntry> = ...): com.xemantic.markanywhere.compose/FrontMatter // com.xemantic.markanywhere.compose/FrontMatter.copy|copy(kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.FrontMatterEntry>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/FrontMatter.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/FrontMatter.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/FrontMatter.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/FrontMatterEntry { // com.xemantic.markanywhere.compose/FrontMatterEntry|null[0]
+    constructor <init>(kotlin/String?, kotlin/String?, kotlin.collections/List<com.xemantic.markanywhere.compose/FrontMatterEntry>) // com.xemantic.markanywhere.compose/FrontMatterEntry.<init>|<init>(kotlin.String?;kotlin.String?;kotlin.collections.List<com.xemantic.markanywhere.compose.FrontMatterEntry>){}[0]
+
+    final val children // com.xemantic.markanywhere.compose/FrontMatterEntry.children|{}children[0]
+        final fun <get-children>(): kotlin.collections/List<com.xemantic.markanywhere.compose/FrontMatterEntry> // com.xemantic.markanywhere.compose/FrontMatterEntry.children.<get-children>|<get-children>(){}[0]
+    final val key // com.xemantic.markanywhere.compose/FrontMatterEntry.key|{}key[0]
+        final fun <get-key>(): kotlin/String? // com.xemantic.markanywhere.compose/FrontMatterEntry.key.<get-key>|<get-key>(){}[0]
+    final val value // com.xemantic.markanywhere.compose/FrontMatterEntry.value|{}value[0]
+        final fun <get-value>(): kotlin/String? // com.xemantic.markanywhere.compose/FrontMatterEntry.value.<get-value>|<get-value>(){}[0]
+
+    final fun component1(): kotlin/String? // com.xemantic.markanywhere.compose/FrontMatterEntry.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.xemantic.markanywhere.compose/FrontMatterEntry.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.xemantic.markanywhere.compose/FrontMatterEntry> // com.xemantic.markanywhere.compose/FrontMatterEntry.component3|component3(){}[0]
+    final fun copy(kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/FrontMatterEntry> = ...): com.xemantic.markanywhere.compose/FrontMatterEntry // com.xemantic.markanywhere.compose/FrontMatterEntry.copy|copy(kotlin.String?;kotlin.String?;kotlin.collections.List<com.xemantic.markanywhere.compose.FrontMatterEntry>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/FrontMatterEntry.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/FrontMatterEntry.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/FrontMatterEntry.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/Heading : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/Heading|null[0]
+    constructor <init>(kotlin/Int, kotlin/Int, com.xemantic.markanywhere.compose/InlineContent) // com.xemantic.markanywhere.compose/Heading.<init>|<init>(kotlin.Int;kotlin.Int;com.xemantic.markanywhere.compose.InlineContent){}[0]
+
+    final val content // com.xemantic.markanywhere.compose/Heading.content|{}content[0]
+        final fun <get-content>(): com.xemantic.markanywhere.compose/InlineContent // com.xemantic.markanywhere.compose/Heading.content.<get-content>|<get-content>(){}[0]
+    final val id // com.xemantic.markanywhere.compose/Heading.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/Heading.id.<get-id>|<get-id>(){}[0]
+    final val level // com.xemantic.markanywhere.compose/Heading.level|{}level[0]
+        final fun <get-level>(): kotlin/Int // com.xemantic.markanywhere.compose/Heading.level.<get-level>|<get-level>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/Heading.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // com.xemantic.markanywhere.compose/Heading.component2|component2(){}[0]
+    final fun component3(): com.xemantic.markanywhere.compose/InlineContent // com.xemantic.markanywhere.compose/Heading.component3|component3(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Int = ..., com.xemantic.markanywhere.compose/InlineContent = ...): com.xemantic.markanywhere.compose/Heading // com.xemantic.markanywhere.compose/Heading.copy|copy(kotlin.Int;kotlin.Int;com.xemantic.markanywhere.compose.InlineContent){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/Heading.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/Heading.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/Heading.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/HtmlBlock : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/HtmlBlock|null[0]
+    constructor <init>(kotlin/Int, kotlin/String, kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin.collections/List<com.xemantic.markanywhere.compose/Block>) // com.xemantic.markanywhere.compose/HtmlBlock.<init>|<init>(kotlin.Int;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.List<com.xemantic.markanywhere.compose.Block>){}[0]
+
+    final val attributes // com.xemantic.markanywhere.compose/HtmlBlock.attributes|{}attributes[0]
+        final fun <get-attributes>(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.xemantic.markanywhere.compose/HtmlBlock.attributes.<get-attributes>|<get-attributes>(){}[0]
+    final val blocks // com.xemantic.markanywhere.compose/HtmlBlock.blocks|{}blocks[0]
+        final fun <get-blocks>(): kotlin.collections/List<com.xemantic.markanywhere.compose/Block> // com.xemantic.markanywhere.compose/HtmlBlock.blocks.<get-blocks>|<get-blocks>(){}[0]
+    final val id // com.xemantic.markanywhere.compose/HtmlBlock.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/HtmlBlock.id.<get-id>|<get-id>(){}[0]
+    final val name // com.xemantic.markanywhere.compose/HtmlBlock.name|{}name[0]
+        final fun <get-name>(): kotlin/String // com.xemantic.markanywhere.compose/HtmlBlock.name.<get-name>|<get-name>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/HtmlBlock.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.xemantic.markanywhere.compose/HtmlBlock.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.xemantic.markanywhere.compose/HtmlBlock.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<com.xemantic.markanywhere.compose/Block> // com.xemantic.markanywhere.compose/HtmlBlock.component4|component4(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/Block> = ...): com.xemantic.markanywhere.compose/HtmlBlock // com.xemantic.markanywhere.compose/HtmlBlock.copy|copy(kotlin.Int;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.List<com.xemantic.markanywhere.compose.Block>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/HtmlBlock.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/HtmlBlock.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/HtmlBlock.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/InlineContent { // com.xemantic.markanywhere.compose/InlineContent|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/List<com.xemantic.markanywhere.compose/InlineSpan>) // com.xemantic.markanywhere.compose/InlineContent.<init>|<init>(kotlin.String;kotlin.collections.List<com.xemantic.markanywhere.compose.InlineSpan>){}[0]
+
+    final val spans // com.xemantic.markanywhere.compose/InlineContent.spans|{}spans[0]
+        final fun <get-spans>(): kotlin.collections/List<com.xemantic.markanywhere.compose/InlineSpan> // com.xemantic.markanywhere.compose/InlineContent.spans.<get-spans>|<get-spans>(){}[0]
+    final val text // com.xemantic.markanywhere.compose/InlineContent.text|{}text[0]
+        final fun <get-text>(): kotlin/String // com.xemantic.markanywhere.compose/InlineContent.text.<get-text>|<get-text>(){}[0]
+
+    final fun component1(): kotlin/String // com.xemantic.markanywhere.compose/InlineContent.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<com.xemantic.markanywhere.compose/InlineSpan> // com.xemantic.markanywhere.compose/InlineContent.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/InlineSpan> = ...): com.xemantic.markanywhere.compose/InlineContent // com.xemantic.markanywhere.compose/InlineContent.copy|copy(kotlin.String;kotlin.collections.List<com.xemantic.markanywhere.compose.InlineSpan>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineContent.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineContent.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineContent.toString|toString(){}[0]
+
+    final object Companion { // com.xemantic.markanywhere.compose/InlineContent.Companion|null[0]
+        final const val OBJECT_REPLACEMENT_CHARACTER // com.xemantic.markanywhere.compose/InlineContent.Companion.OBJECT_REPLACEMENT_CHARACTER|{}OBJECT_REPLACEMENT_CHARACTER[0]
+            final fun <get-OBJECT_REPLACEMENT_CHARACTER>(): kotlin/Char // com.xemantic.markanywhere.compose/InlineContent.Companion.OBJECT_REPLACEMENT_CHARACTER.<get-OBJECT_REPLACEMENT_CHARACTER>|<get-OBJECT_REPLACEMENT_CHARACTER>(){}[0]
+
+        final val EMPTY // com.xemantic.markanywhere.compose/InlineContent.Companion.EMPTY|{}EMPTY[0]
+            final fun <get-EMPTY>(): com.xemantic.markanywhere.compose/InlineContent // com.xemantic.markanywhere.compose/InlineContent.Companion.EMPTY.<get-EMPTY>|<get-EMPTY>(){}[0]
+    }
+}
+
+final class com.xemantic.markanywhere.compose/InlineSpan { // com.xemantic.markanywhere.compose/InlineSpan|null[0]
+    constructor <init>(kotlin/Int, kotlin/Int, com.xemantic.markanywhere.compose/InlineStyle) // com.xemantic.markanywhere.compose/InlineSpan.<init>|<init>(kotlin.Int;kotlin.Int;com.xemantic.markanywhere.compose.InlineStyle){}[0]
+
+    final val end // com.xemantic.markanywhere.compose/InlineSpan.end|{}end[0]
+        final fun <get-end>(): kotlin/Int // com.xemantic.markanywhere.compose/InlineSpan.end.<get-end>|<get-end>(){}[0]
+    final val start // com.xemantic.markanywhere.compose/InlineSpan.start|{}start[0]
+        final fun <get-start>(): kotlin/Int // com.xemantic.markanywhere.compose/InlineSpan.start.<get-start>|<get-start>(){}[0]
+    final val style // com.xemantic.markanywhere.compose/InlineSpan.style|{}style[0]
+        final fun <get-style>(): com.xemantic.markanywhere.compose/InlineStyle // com.xemantic.markanywhere.compose/InlineSpan.style.<get-style>|<get-style>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/InlineSpan.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // com.xemantic.markanywhere.compose/InlineSpan.component2|component2(){}[0]
+    final fun component3(): com.xemantic.markanywhere.compose/InlineStyle // com.xemantic.markanywhere.compose/InlineSpan.component3|component3(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Int = ..., com.xemantic.markanywhere.compose/InlineStyle = ...): com.xemantic.markanywhere.compose/InlineSpan // com.xemantic.markanywhere.compose/InlineSpan.copy|copy(kotlin.Int;kotlin.Int;com.xemantic.markanywhere.compose.InlineStyle){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/InlineSpan.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/InlineSpan.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/InlineSpan.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/ListBlock : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/ListBlock|null[0]
+    constructor <init>(kotlin/Int, kotlin/Boolean, kotlin/Int, kotlin.collections/List<com.xemantic.markanywhere.compose/ListItem>) // com.xemantic.markanywhere.compose/ListBlock.<init>|<init>(kotlin.Int;kotlin.Boolean;kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.ListItem>){}[0]
+
+    final val id // com.xemantic.markanywhere.compose/ListBlock.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/ListBlock.id.<get-id>|<get-id>(){}[0]
+    final val items // com.xemantic.markanywhere.compose/ListBlock.items|{}items[0]
+        final fun <get-items>(): kotlin.collections/List<com.xemantic.markanywhere.compose/ListItem> // com.xemantic.markanywhere.compose/ListBlock.items.<get-items>|<get-items>(){}[0]
+    final val ordered // com.xemantic.markanywhere.compose/ListBlock.ordered|{}ordered[0]
+        final fun <get-ordered>(): kotlin/Boolean // com.xemantic.markanywhere.compose/ListBlock.ordered.<get-ordered>|<get-ordered>(){}[0]
+    final val start // com.xemantic.markanywhere.compose/ListBlock.start|{}start[0]
+        final fun <get-start>(): kotlin/Int // com.xemantic.markanywhere.compose/ListBlock.start.<get-start>|<get-start>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/ListBlock.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // com.xemantic.markanywhere.compose/ListBlock.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // com.xemantic.markanywhere.compose/ListBlock.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<com.xemantic.markanywhere.compose/ListItem> // com.xemantic.markanywhere.compose/ListBlock.component4|component4(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Boolean = ..., kotlin/Int = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/ListItem> = ...): com.xemantic.markanywhere.compose/ListBlock // com.xemantic.markanywhere.compose/ListBlock.copy|copy(kotlin.Int;kotlin.Boolean;kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.ListItem>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/ListBlock.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/ListBlock.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/ListBlock.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/ListItem { // com.xemantic.markanywhere.compose/ListItem|null[0]
+    constructor <init>(kotlin/Int, kotlin/Boolean?, kotlin.collections/List<com.xemantic.markanywhere.compose/Block>) // com.xemantic.markanywhere.compose/ListItem.<init>|<init>(kotlin.Int;kotlin.Boolean?;kotlin.collections.List<com.xemantic.markanywhere.compose.Block>){}[0]
+
+    final val blocks // com.xemantic.markanywhere.compose/ListItem.blocks|{}blocks[0]
+        final fun <get-blocks>(): kotlin.collections/List<com.xemantic.markanywhere.compose/Block> // com.xemantic.markanywhere.compose/ListItem.blocks.<get-blocks>|<get-blocks>(){}[0]
+    final val checked // com.xemantic.markanywhere.compose/ListItem.checked|{}checked[0]
+        final fun <get-checked>(): kotlin/Boolean? // com.xemantic.markanywhere.compose/ListItem.checked.<get-checked>|<get-checked>(){}[0]
+    final val id // com.xemantic.markanywhere.compose/ListItem.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/ListItem.id.<get-id>|<get-id>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/ListItem.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean? // com.xemantic.markanywhere.compose/ListItem.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.xemantic.markanywhere.compose/Block> // com.xemantic.markanywhere.compose/ListItem.component3|component3(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Boolean? = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/Block> = ...): com.xemantic.markanywhere.compose/ListItem // com.xemantic.markanywhere.compose/ListItem.copy|copy(kotlin.Int;kotlin.Boolean?;kotlin.collections.List<com.xemantic.markanywhere.compose.Block>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/ListItem.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/ListItem.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/ListItem.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/MarkanywhereComponents { // com.xemantic.markanywhere.compose/MarkanywhereComponents|null[0]
+    constructor <init>(kotlin/Function3<com.xemantic.markanywhere.compose/Paragraph, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/Heading, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/CodeBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/MathBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/BlockQuote, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/ListBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/Table, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/ThematicBreak, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/FrontMatter, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/HtmlBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function4<com.xemantic.markanywhere.compose/InlineStyle.Image, androidx.compose.ui/Modifier, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., com.xemantic.markanywhere.compose/CodeHighlighter? = ...) // com.xemantic.markanywhere.compose/MarkanywhereComponents.<init>|<init>(kotlin.Function3<com.xemantic.markanywhere.compose.Paragraph,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.Heading,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.CodeBlock,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.MathBlock,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.BlockQuote,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.ListBlock,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.Table,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.ThematicBreak,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.FrontMatter,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.HtmlBlock,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function4<com.xemantic.markanywhere.compose.InlineStyle.Image,androidx.compose.ui.Modifier,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;com.xemantic.markanywhere.compose.CodeHighlighter?){}[0]
+
+    final val blockQuote // com.xemantic.markanywhere.compose/MarkanywhereComponents.blockQuote|{}blockQuote[0]
+        final fun <get-blockQuote>(): kotlin/Function3<com.xemantic.markanywhere.compose/BlockQuote, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.blockQuote.<get-blockQuote>|<get-blockQuote>(){}[0]
+    final val codeBlock // com.xemantic.markanywhere.compose/MarkanywhereComponents.codeBlock|{}codeBlock[0]
+        final fun <get-codeBlock>(): kotlin/Function3<com.xemantic.markanywhere.compose/CodeBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.codeBlock.<get-codeBlock>|<get-codeBlock>(){}[0]
+    final val codeHighlighter // com.xemantic.markanywhere.compose/MarkanywhereComponents.codeHighlighter|{}codeHighlighter[0]
+        final fun <get-codeHighlighter>(): com.xemantic.markanywhere.compose/CodeHighlighter? // com.xemantic.markanywhere.compose/MarkanywhereComponents.codeHighlighter.<get-codeHighlighter>|<get-codeHighlighter>(){}[0]
+    final val frontMatter // com.xemantic.markanywhere.compose/MarkanywhereComponents.frontMatter|{}frontMatter[0]
+        final fun <get-frontMatter>(): kotlin/Function3<com.xemantic.markanywhere.compose/FrontMatter, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.frontMatter.<get-frontMatter>|<get-frontMatter>(){}[0]
+    final val heading // com.xemantic.markanywhere.compose/MarkanywhereComponents.heading|{}heading[0]
+        final fun <get-heading>(): kotlin/Function3<com.xemantic.markanywhere.compose/Heading, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.heading.<get-heading>|<get-heading>(){}[0]
+    final val html // com.xemantic.markanywhere.compose/MarkanywhereComponents.html|{}html[0]
+        final fun <get-html>(): kotlin/Function3<com.xemantic.markanywhere.compose/HtmlBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.html.<get-html>|<get-html>(){}[0]
+    final val image // com.xemantic.markanywhere.compose/MarkanywhereComponents.image|{}image[0]
+        final fun <get-image>(): kotlin/Function4<com.xemantic.markanywhere.compose/InlineStyle.Image, androidx.compose.ui/Modifier, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.image.<get-image>|<get-image>(){}[0]
+    final val list // com.xemantic.markanywhere.compose/MarkanywhereComponents.list|{}list[0]
+        final fun <get-list>(): kotlin/Function3<com.xemantic.markanywhere.compose/ListBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.list.<get-list>|<get-list>(){}[0]
+    final val mathBlock // com.xemantic.markanywhere.compose/MarkanywhereComponents.mathBlock|{}mathBlock[0]
+        final fun <get-mathBlock>(): kotlin/Function3<com.xemantic.markanywhere.compose/MathBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.mathBlock.<get-mathBlock>|<get-mathBlock>(){}[0]
+    final val paragraph // com.xemantic.markanywhere.compose/MarkanywhereComponents.paragraph|{}paragraph[0]
+        final fun <get-paragraph>(): kotlin/Function3<com.xemantic.markanywhere.compose/Paragraph, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.paragraph.<get-paragraph>|<get-paragraph>(){}[0]
+    final val table // com.xemantic.markanywhere.compose/MarkanywhereComponents.table|{}table[0]
+        final fun <get-table>(): kotlin/Function3<com.xemantic.markanywhere.compose/Table, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.table.<get-table>|<get-table>(){}[0]
+    final val thematicBreak // com.xemantic.markanywhere.compose/MarkanywhereComponents.thematicBreak|{}thematicBreak[0]
+        final fun <get-thematicBreak>(): kotlin/Function3<com.xemantic.markanywhere.compose/ThematicBreak, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.thematicBreak.<get-thematicBreak>|<get-thematicBreak>(){}[0]
+
+    final fun component1(): kotlin/Function3<com.xemantic.markanywhere.compose/Paragraph, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component1|component1(){}[0]
+    final fun component10(): kotlin/Function3<com.xemantic.markanywhere.compose/HtmlBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component10|component10(){}[0]
+    final fun component11(): kotlin/Function4<com.xemantic.markanywhere.compose/InlineStyle.Image, androidx.compose.ui/Modifier, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component11|component11(){}[0]
+    final fun component12(): com.xemantic.markanywhere.compose/CodeHighlighter? // com.xemantic.markanywhere.compose/MarkanywhereComponents.component12|component12(){}[0]
+    final fun component2(): kotlin/Function3<com.xemantic.markanywhere.compose/Heading, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component2|component2(){}[0]
+    final fun component3(): kotlin/Function3<com.xemantic.markanywhere.compose/CodeBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component3|component3(){}[0]
+    final fun component4(): kotlin/Function3<com.xemantic.markanywhere.compose/MathBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component4|component4(){}[0]
+    final fun component5(): kotlin/Function3<com.xemantic.markanywhere.compose/BlockQuote, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component5|component5(){}[0]
+    final fun component6(): kotlin/Function3<com.xemantic.markanywhere.compose/ListBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component6|component6(){}[0]
+    final fun component7(): kotlin/Function3<com.xemantic.markanywhere.compose/Table, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component7|component7(){}[0]
+    final fun component8(): kotlin/Function3<com.xemantic.markanywhere.compose/ThematicBreak, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component8|component8(){}[0]
+    final fun component9(): kotlin/Function3<com.xemantic.markanywhere.compose/FrontMatter, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> // com.xemantic.markanywhere.compose/MarkanywhereComponents.component9|component9(){}[0]
+    final fun copy(kotlin/Function3<com.xemantic.markanywhere.compose/Paragraph, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/Heading, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/CodeBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/MathBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/BlockQuote, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/ListBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/Table, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/ThematicBreak, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/FrontMatter, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function3<com.xemantic.markanywhere.compose/HtmlBlock, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., kotlin/Function4<com.xemantic.markanywhere.compose/InlineStyle.Image, androidx.compose.ui/Modifier, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit> = ..., com.xemantic.markanywhere.compose/CodeHighlighter? = ...): com.xemantic.markanywhere.compose/MarkanywhereComponents // com.xemantic.markanywhere.compose/MarkanywhereComponents.copy|copy(kotlin.Function3<com.xemantic.markanywhere.compose.Paragraph,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.Heading,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.CodeBlock,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.MathBlock,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.BlockQuote,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.ListBlock,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.Table,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.ThematicBreak,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.FrontMatter,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function3<com.xemantic.markanywhere.compose.HtmlBlock,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;kotlin.Function4<com.xemantic.markanywhere.compose.InlineStyle.Image,androidx.compose.ui.Modifier,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;com.xemantic.markanywhere.compose.CodeHighlighter?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/MarkanywhereComponents.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/MarkanywhereComponents.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/MarkanywhereComponents.toString|toString(){}[0]
+
+    final object Companion { // com.xemantic.markanywhere.compose/MarkanywhereComponents.Companion|null[0]
+        final val Default // com.xemantic.markanywhere.compose/MarkanywhereComponents.Companion.Default|{}Default[0]
+            final fun <get-Default>(): com.xemantic.markanywhere.compose/MarkanywhereComponents // com.xemantic.markanywhere.compose/MarkanywhereComponents.Companion.Default.<get-Default>|<get-Default>(){}[0]
+    }
+}
+
+final class com.xemantic.markanywhere.compose/MarkanywhereDocument { // com.xemantic.markanywhere.compose/MarkanywhereDocument|null[0]
+    constructor <init>(kotlin.collections/List<com.xemantic.markanywhere.compose/Block>, kotlin/Boolean) // com.xemantic.markanywhere.compose/MarkanywhereDocument.<init>|<init>(kotlin.collections.List<com.xemantic.markanywhere.compose.Block>;kotlin.Boolean){}[0]
+
+    final val blocks // com.xemantic.markanywhere.compose/MarkanywhereDocument.blocks|{}blocks[0]
+        final fun <get-blocks>(): kotlin.collections/List<com.xemantic.markanywhere.compose/Block> // com.xemantic.markanywhere.compose/MarkanywhereDocument.blocks.<get-blocks>|<get-blocks>(){}[0]
+    final val isComplete // com.xemantic.markanywhere.compose/MarkanywhereDocument.isComplete|{}isComplete[0]
+        final fun <get-isComplete>(): kotlin/Boolean // com.xemantic.markanywhere.compose/MarkanywhereDocument.isComplete.<get-isComplete>|<get-isComplete>(){}[0]
+
+    final fun component1(): kotlin.collections/List<com.xemantic.markanywhere.compose/Block> // com.xemantic.markanywhere.compose/MarkanywhereDocument.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // com.xemantic.markanywhere.compose/MarkanywhereDocument.component2|component2(){}[0]
+    final fun copy(kotlin.collections/List<com.xemantic.markanywhere.compose/Block> = ..., kotlin/Boolean = ...): com.xemantic.markanywhere.compose/MarkanywhereDocument // com.xemantic.markanywhere.compose/MarkanywhereDocument.copy|copy(kotlin.collections.List<com.xemantic.markanywhere.compose.Block>;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/MarkanywhereDocument.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/MarkanywhereDocument.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/MarkanywhereDocument.toString|toString(){}[0]
+
+    final object Companion { // com.xemantic.markanywhere.compose/MarkanywhereDocument.Companion|null[0]
+        final val EMPTY // com.xemantic.markanywhere.compose/MarkanywhereDocument.Companion.EMPTY|{}EMPTY[0]
+            final fun <get-EMPTY>(): com.xemantic.markanywhere.compose/MarkanywhereDocument // com.xemantic.markanywhere.compose/MarkanywhereDocument.Companion.EMPTY.<get-EMPTY>|<get-EMPTY>(){}[0]
+    }
+}
+
+final class com.xemantic.markanywhere.compose/MarkanywhereDocumentBuilder { // com.xemantic.markanywhere.compose/MarkanywhereDocumentBuilder|null[0]
+    constructor <init>() // com.xemantic.markanywhere.compose/MarkanywhereDocumentBuilder.<init>|<init>(){}[0]
+
+    final fun accept(com.xemantic.markanywhere/SemanticEvent) // com.xemantic.markanywhere.compose/MarkanywhereDocumentBuilder.accept|accept(com.xemantic.markanywhere.SemanticEvent){}[0]
+    final fun complete() // com.xemantic.markanywhere.compose/MarkanywhereDocumentBuilder.complete|complete(){}[0]
+    final fun snapshot(): com.xemantic.markanywhere.compose/MarkanywhereDocument // com.xemantic.markanywhere.compose/MarkanywhereDocumentBuilder.snapshot|snapshot(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/MarkanywhereState { // com.xemantic.markanywhere.compose/MarkanywhereState|null[0]
+    constructor <init>() // com.xemantic.markanywhere.compose/MarkanywhereState.<init>|<init>(){}[0]
+
+    final var document // com.xemantic.markanywhere.compose/MarkanywhereState.document|{}document[0]
+        final fun <get-document>(): com.xemantic.markanywhere.compose/MarkanywhereDocument // com.xemantic.markanywhere.compose/MarkanywhereState.document.<get-document>|<get-document>(){}[0]
+
+    final suspend fun consume(kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>) // com.xemantic.markanywhere.compose/MarkanywhereState.consume|consume(kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/MarkanywhereStyle { // com.xemantic.markanywhere.compose/MarkanywhereStyle|null[0]
+    constructor <init>(androidx.compose.ui.text/TextStyle, kotlin.collections/List<androidx.compose.ui.text/TextStyle>, androidx.compose.ui.text/SpanStyle, androidx.compose.ui.text/SpanStyle, androidx.compose.ui.text/TextLinkStyles, androidx.compose.ui.text/TextStyle, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Shape, androidx.compose.foundation.layout/PaddingValues, androidx.compose.ui.graphics/Color, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, androidx.compose.ui.graphics/Color, androidx.compose.ui.graphics/Color, androidx.compose.ui.unit/Dp, androidx.compose.ui.graphics/Color, androidx.compose.foundation.layout/PaddingValues, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, androidx.compose.ui.unit/Dp, androidx.compose.ui.graphics/Color, androidx.compose.ui.unit/TextUnit) // com.xemantic.markanywhere.compose/MarkanywhereStyle.<init>|<init>(androidx.compose.ui.text.TextStyle;kotlin.collections.List<androidx.compose.ui.text.TextStyle>;androidx.compose.ui.text.SpanStyle;androidx.compose.ui.text.SpanStyle;androidx.compose.ui.text.TextLinkStyles;androidx.compose.ui.text.TextStyle;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Shape;androidx.compose.foundation.layout.PaddingValues;androidx.compose.ui.graphics.Color;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color;androidx.compose.ui.unit.Dp;androidx.compose.ui.graphics.Color;androidx.compose.foundation.layout.PaddingValues;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.graphics.Color;androidx.compose.ui.unit.TextUnit){}[0]
+
+    final val blockSpacing // com.xemantic.markanywhere.compose/MarkanywhereStyle.blockSpacing|{}blockSpacing[0]
+        final fun <get-blockSpacing>(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.blockSpacing.<get-blockSpacing>|<get-blockSpacing>(){}[0]
+    final val codeBlock // com.xemantic.markanywhere.compose/MarkanywhereStyle.codeBlock|{}codeBlock[0]
+        final fun <get-codeBlock>(): androidx.compose.ui.text/TextStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.codeBlock.<get-codeBlock>|<get-codeBlock>(){}[0]
+    final val codeBlockBackground // com.xemantic.markanywhere.compose/MarkanywhereStyle.codeBlockBackground|{}codeBlockBackground[0]
+        final fun <get-codeBlockBackground>(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.codeBlockBackground.<get-codeBlockBackground>|<get-codeBlockBackground>(){}[0]
+    final val codeBlockPadding // com.xemantic.markanywhere.compose/MarkanywhereStyle.codeBlockPadding|{}codeBlockPadding[0]
+        final fun <get-codeBlockPadding>(): androidx.compose.foundation.layout/PaddingValues // com.xemantic.markanywhere.compose/MarkanywhereStyle.codeBlockPadding.<get-codeBlockPadding>|<get-codeBlockPadding>(){}[0]
+    final val codeBlockShape // com.xemantic.markanywhere.compose/MarkanywhereStyle.codeBlockShape|{}codeBlockShape[0]
+        final fun <get-codeBlockShape>(): androidx.compose.ui.graphics/Shape // com.xemantic.markanywhere.compose/MarkanywhereStyle.codeBlockShape.<get-codeBlockShape>|<get-codeBlockShape>(){}[0]
+    final val dividerColor // com.xemantic.markanywhere.compose/MarkanywhereStyle.dividerColor|{}dividerColor[0]
+        final fun <get-dividerColor>(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.dividerColor.<get-dividerColor>|<get-dividerColor>(){}[0]
+    final val headings // com.xemantic.markanywhere.compose/MarkanywhereStyle.headings|{}headings[0]
+        final fun <get-headings>(): kotlin.collections/List<androidx.compose.ui.text/TextStyle> // com.xemantic.markanywhere.compose/MarkanywhereStyle.headings.<get-headings>|<get-headings>(){}[0]
+    final val highlight // com.xemantic.markanywhere.compose/MarkanywhereStyle.highlight|{}highlight[0]
+        final fun <get-highlight>(): androidx.compose.ui.text/SpanStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.highlight.<get-highlight>|<get-highlight>(){}[0]
+    final val inlineCode // com.xemantic.markanywhere.compose/MarkanywhereStyle.inlineCode|{}inlineCode[0]
+        final fun <get-inlineCode>(): androidx.compose.ui.text/SpanStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.inlineCode.<get-inlineCode>|<get-inlineCode>(){}[0]
+    final val inlineImageSize // com.xemantic.markanywhere.compose/MarkanywhereStyle.inlineImageSize|{}inlineImageSize[0]
+        final fun <get-inlineImageSize>(): androidx.compose.ui.unit/TextUnit // com.xemantic.markanywhere.compose/MarkanywhereStyle.inlineImageSize.<get-inlineImageSize>|<get-inlineImageSize>(){}[0]
+    final val links // com.xemantic.markanywhere.compose/MarkanywhereStyle.links|{}links[0]
+        final fun <get-links>(): androidx.compose.ui.text/TextLinkStyles // com.xemantic.markanywhere.compose/MarkanywhereStyle.links.<get-links>|<get-links>(){}[0]
+    final val listItemSpacing // com.xemantic.markanywhere.compose/MarkanywhereStyle.listItemSpacing|{}listItemSpacing[0]
+        final fun <get-listItemSpacing>(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.listItemSpacing.<get-listItemSpacing>|<get-listItemSpacing>(){}[0]
+    final val listMarkerGap // com.xemantic.markanywhere.compose/MarkanywhereStyle.listMarkerGap|{}listMarkerGap[0]
+        final fun <get-listMarkerGap>(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.listMarkerGap.<get-listMarkerGap>|<get-listMarkerGap>(){}[0]
+    final val quoteBarColor // com.xemantic.markanywhere.compose/MarkanywhereStyle.quoteBarColor|{}quoteBarColor[0]
+        final fun <get-quoteBarColor>(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.quoteBarColor.<get-quoteBarColor>|<get-quoteBarColor>(){}[0]
+    final val quoteBarWidth // com.xemantic.markanywhere.compose/MarkanywhereStyle.quoteBarWidth|{}quoteBarWidth[0]
+        final fun <get-quoteBarWidth>(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.quoteBarWidth.<get-quoteBarWidth>|<get-quoteBarWidth>(){}[0]
+    final val quoteContentColor // com.xemantic.markanywhere.compose/MarkanywhereStyle.quoteContentColor|{}quoteContentColor[0]
+        final fun <get-quoteContentColor>(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.quoteContentColor.<get-quoteContentColor>|<get-quoteContentColor>(){}[0]
+    final val quoteIndent // com.xemantic.markanywhere.compose/MarkanywhereStyle.quoteIndent|{}quoteIndent[0]
+        final fun <get-quoteIndent>(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.quoteIndent.<get-quoteIndent>|<get-quoteIndent>(){}[0]
+    final val tableBorderColor // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableBorderColor|{}tableBorderColor[0]
+        final fun <get-tableBorderColor>(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableBorderColor.<get-tableBorderColor>|<get-tableBorderColor>(){}[0]
+    final val tableBorderWidth // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableBorderWidth|{}tableBorderWidth[0]
+        final fun <get-tableBorderWidth>(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableBorderWidth.<get-tableBorderWidth>|<get-tableBorderWidth>(){}[0]
+    final val tableCellPadding // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableCellPadding|{}tableCellPadding[0]
+        final fun <get-tableCellPadding>(): androidx.compose.foundation.layout/PaddingValues // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableCellPadding.<get-tableCellPadding>|<get-tableCellPadding>(){}[0]
+    final val tableHeaderBackground // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableHeaderBackground|{}tableHeaderBackground[0]
+        final fun <get-tableHeaderBackground>(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableHeaderBackground.<get-tableHeaderBackground>|<get-tableHeaderBackground>(){}[0]
+    final val tableMaxColumnWidth // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableMaxColumnWidth|{}tableMaxColumnWidth[0]
+        final fun <get-tableMaxColumnWidth>(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableMaxColumnWidth.<get-tableMaxColumnWidth>|<get-tableMaxColumnWidth>(){}[0]
+    final val tableMinColumnWidth // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableMinColumnWidth|{}tableMinColumnWidth[0]
+        final fun <get-tableMinColumnWidth>(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.tableMinColumnWidth.<get-tableMinColumnWidth>|<get-tableMinColumnWidth>(){}[0]
+    final val text // com.xemantic.markanywhere.compose/MarkanywhereStyle.text|{}text[0]
+        final fun <get-text>(): androidx.compose.ui.text/TextStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.text.<get-text>|<get-text>(){}[0]
+
+    final fun component1(): androidx.compose.ui.text/TextStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.component1|component1(){}[0]
+    final fun component10(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.component10|component10(){}[0]
+    final fun component11(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.component11|component11(){}[0]
+    final fun component12(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.component12|component12(){}[0]
+    final fun component13(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.component13|component13(){}[0]
+    final fun component14(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.component14|component14(){}[0]
+    final fun component15(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.component15|component15(){}[0]
+    final fun component16(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.component16|component16(){}[0]
+    final fun component17(): androidx.compose.foundation.layout/PaddingValues // com.xemantic.markanywhere.compose/MarkanywhereStyle.component17|component17(){}[0]
+    final fun component18(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.component18|component18(){}[0]
+    final fun component19(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.component19|component19(){}[0]
+    final fun component2(): kotlin.collections/List<androidx.compose.ui.text/TextStyle> // com.xemantic.markanywhere.compose/MarkanywhereStyle.component2|component2(){}[0]
+    final fun component20(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.component20|component20(){}[0]
+    final fun component21(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.component21|component21(){}[0]
+    final fun component22(): androidx.compose.ui.unit/Dp // com.xemantic.markanywhere.compose/MarkanywhereStyle.component22|component22(){}[0]
+    final fun component23(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.component23|component23(){}[0]
+    final fun component24(): androidx.compose.ui.unit/TextUnit // com.xemantic.markanywhere.compose/MarkanywhereStyle.component24|component24(){}[0]
+    final fun component3(): androidx.compose.ui.text/SpanStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.component3|component3(){}[0]
+    final fun component4(): androidx.compose.ui.text/SpanStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.component4|component4(){}[0]
+    final fun component5(): androidx.compose.ui.text/TextLinkStyles // com.xemantic.markanywhere.compose/MarkanywhereStyle.component5|component5(){}[0]
+    final fun component6(): androidx.compose.ui.text/TextStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.component6|component6(){}[0]
+    final fun component7(): androidx.compose.ui.graphics/Color // com.xemantic.markanywhere.compose/MarkanywhereStyle.component7|component7(){}[0]
+    final fun component8(): androidx.compose.ui.graphics/Shape // com.xemantic.markanywhere.compose/MarkanywhereStyle.component8|component8(){}[0]
+    final fun component9(): androidx.compose.foundation.layout/PaddingValues // com.xemantic.markanywhere.compose/MarkanywhereStyle.component9|component9(){}[0]
+    final fun copy(androidx.compose.ui.text/TextStyle = ..., kotlin.collections/List<androidx.compose.ui.text/TextStyle> = ..., androidx.compose.ui.text/SpanStyle = ..., androidx.compose.ui.text/SpanStyle = ..., androidx.compose.ui.text/TextLinkStyles = ..., androidx.compose.ui.text/TextStyle = ..., androidx.compose.ui.graphics/Color = ..., androidx.compose.ui.graphics/Shape = ..., androidx.compose.foundation.layout/PaddingValues = ..., androidx.compose.ui.graphics/Color = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.graphics/Color = ..., androidx.compose.ui.graphics/Color = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.graphics/Color = ..., androidx.compose.foundation.layout/PaddingValues = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.graphics/Color = ..., androidx.compose.ui.unit/TextUnit = ...): com.xemantic.markanywhere.compose/MarkanywhereStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.copy|copy(androidx.compose.ui.text.TextStyle;kotlin.collections.List<androidx.compose.ui.text.TextStyle>;androidx.compose.ui.text.SpanStyle;androidx.compose.ui.text.SpanStyle;androidx.compose.ui.text.TextLinkStyles;androidx.compose.ui.text.TextStyle;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Shape;androidx.compose.foundation.layout.PaddingValues;androidx.compose.ui.graphics.Color;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.graphics.Color;androidx.compose.ui.graphics.Color;androidx.compose.ui.unit.Dp;androidx.compose.ui.graphics.Color;androidx.compose.foundation.layout.PaddingValues;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.graphics.Color;androidx.compose.ui.unit.TextUnit){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/MarkanywhereStyle.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/MarkanywhereStyle.hashCode|hashCode(){}[0]
+    final fun heading(kotlin/Int): androidx.compose.ui.text/TextStyle // com.xemantic.markanywhere.compose/MarkanywhereStyle.heading|heading(kotlin.Int){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/MarkanywhereStyle.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/MathBlock : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/MathBlock|null[0]
+    constructor <init>(kotlin/Int, kotlin/String) // com.xemantic.markanywhere.compose/MathBlock.<init>|<init>(kotlin.Int;kotlin.String){}[0]
+
+    final val id // com.xemantic.markanywhere.compose/MathBlock.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/MathBlock.id.<get-id>|<get-id>(){}[0]
+    final val tex // com.xemantic.markanywhere.compose/MathBlock.tex|{}tex[0]
+        final fun <get-tex>(): kotlin/String // com.xemantic.markanywhere.compose/MathBlock.tex.<get-tex>|<get-tex>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/MathBlock.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.xemantic.markanywhere.compose/MathBlock.component2|component2(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/String = ...): com.xemantic.markanywhere.compose/MathBlock // com.xemantic.markanywhere.compose/MathBlock.copy|copy(kotlin.Int;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/MathBlock.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/MathBlock.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/MathBlock.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/Paragraph : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/Paragraph|null[0]
+    constructor <init>(kotlin/Int, com.xemantic.markanywhere.compose/InlineContent) // com.xemantic.markanywhere.compose/Paragraph.<init>|<init>(kotlin.Int;com.xemantic.markanywhere.compose.InlineContent){}[0]
+
+    final val content // com.xemantic.markanywhere.compose/Paragraph.content|{}content[0]
+        final fun <get-content>(): com.xemantic.markanywhere.compose/InlineContent // com.xemantic.markanywhere.compose/Paragraph.content.<get-content>|<get-content>(){}[0]
+    final val id // com.xemantic.markanywhere.compose/Paragraph.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/Paragraph.id.<get-id>|<get-id>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/Paragraph.component1|component1(){}[0]
+    final fun component2(): com.xemantic.markanywhere.compose/InlineContent // com.xemantic.markanywhere.compose/Paragraph.component2|component2(){}[0]
+    final fun copy(kotlin/Int = ..., com.xemantic.markanywhere.compose/InlineContent = ...): com.xemantic.markanywhere.compose/Paragraph // com.xemantic.markanywhere.compose/Paragraph.copy|copy(kotlin.Int;com.xemantic.markanywhere.compose.InlineContent){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/Paragraph.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/Paragraph.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/Paragraph.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/Table : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/Table|null[0]
+    constructor <init>(kotlin/Int, kotlin/Int, kotlin.collections/List<com.xemantic.markanywhere.compose/TableRow>, kotlin.collections/List<com.xemantic.markanywhere.compose/TableRow>) // com.xemantic.markanywhere.compose/Table.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.TableRow>;kotlin.collections.List<com.xemantic.markanywhere.compose.TableRow>){}[0]
+
+    final val body // com.xemantic.markanywhere.compose/Table.body|{}body[0]
+        final fun <get-body>(): kotlin.collections/List<com.xemantic.markanywhere.compose/TableRow> // com.xemantic.markanywhere.compose/Table.body.<get-body>|<get-body>(){}[0]
+    final val columnCount // com.xemantic.markanywhere.compose/Table.columnCount|{}columnCount[0]
+        final fun <get-columnCount>(): kotlin/Int // com.xemantic.markanywhere.compose/Table.columnCount.<get-columnCount>|<get-columnCount>(){}[0]
+    final val header // com.xemantic.markanywhere.compose/Table.header|{}header[0]
+        final fun <get-header>(): kotlin.collections/List<com.xemantic.markanywhere.compose/TableRow> // com.xemantic.markanywhere.compose/Table.header.<get-header>|<get-header>(){}[0]
+    final val id // com.xemantic.markanywhere.compose/Table.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/Table.id.<get-id>|<get-id>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/Table.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // com.xemantic.markanywhere.compose/Table.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.xemantic.markanywhere.compose/TableRow> // com.xemantic.markanywhere.compose/Table.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<com.xemantic.markanywhere.compose/TableRow> // com.xemantic.markanywhere.compose/Table.component4|component4(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Int = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/TableRow> = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/TableRow> = ...): com.xemantic.markanywhere.compose/Table // com.xemantic.markanywhere.compose/Table.copy|copy(kotlin.Int;kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.TableRow>;kotlin.collections.List<com.xemantic.markanywhere.compose.TableRow>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/Table.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/Table.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/Table.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/TableCell { // com.xemantic.markanywhere.compose/TableCell|null[0]
+    constructor <init>(com.xemantic.markanywhere.compose/InlineContent, kotlin/Boolean, com.xemantic.markanywhere.compose/CellAlignment?) // com.xemantic.markanywhere.compose/TableCell.<init>|<init>(com.xemantic.markanywhere.compose.InlineContent;kotlin.Boolean;com.xemantic.markanywhere.compose.CellAlignment?){}[0]
+
+    final val alignment // com.xemantic.markanywhere.compose/TableCell.alignment|{}alignment[0]
+        final fun <get-alignment>(): com.xemantic.markanywhere.compose/CellAlignment? // com.xemantic.markanywhere.compose/TableCell.alignment.<get-alignment>|<get-alignment>(){}[0]
+    final val content // com.xemantic.markanywhere.compose/TableCell.content|{}content[0]
+        final fun <get-content>(): com.xemantic.markanywhere.compose/InlineContent // com.xemantic.markanywhere.compose/TableCell.content.<get-content>|<get-content>(){}[0]
+    final val isHeader // com.xemantic.markanywhere.compose/TableCell.isHeader|{}isHeader[0]
+        final fun <get-isHeader>(): kotlin/Boolean // com.xemantic.markanywhere.compose/TableCell.isHeader.<get-isHeader>|<get-isHeader>(){}[0]
+
+    final fun component1(): com.xemantic.markanywhere.compose/InlineContent // com.xemantic.markanywhere.compose/TableCell.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // com.xemantic.markanywhere.compose/TableCell.component2|component2(){}[0]
+    final fun component3(): com.xemantic.markanywhere.compose/CellAlignment? // com.xemantic.markanywhere.compose/TableCell.component3|component3(){}[0]
+    final fun copy(com.xemantic.markanywhere.compose/InlineContent = ..., kotlin/Boolean = ..., com.xemantic.markanywhere.compose/CellAlignment? = ...): com.xemantic.markanywhere.compose/TableCell // com.xemantic.markanywhere.compose/TableCell.copy|copy(com.xemantic.markanywhere.compose.InlineContent;kotlin.Boolean;com.xemantic.markanywhere.compose.CellAlignment?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/TableCell.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/TableCell.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/TableCell.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/TableRow { // com.xemantic.markanywhere.compose/TableRow|null[0]
+    constructor <init>(kotlin/Int, kotlin.collections/List<com.xemantic.markanywhere.compose/TableCell>) // com.xemantic.markanywhere.compose/TableRow.<init>|<init>(kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.TableCell>){}[0]
+
+    final val cells // com.xemantic.markanywhere.compose/TableRow.cells|{}cells[0]
+        final fun <get-cells>(): kotlin.collections/List<com.xemantic.markanywhere.compose/TableCell> // com.xemantic.markanywhere.compose/TableRow.cells.<get-cells>|<get-cells>(){}[0]
+    final val id // com.xemantic.markanywhere.compose/TableRow.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/TableRow.id.<get-id>|<get-id>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/TableRow.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<com.xemantic.markanywhere.compose/TableCell> // com.xemantic.markanywhere.compose/TableRow.component2|component2(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin.collections/List<com.xemantic.markanywhere.compose/TableCell> = ...): com.xemantic.markanywhere.compose/TableRow // com.xemantic.markanywhere.compose/TableRow.copy|copy(kotlin.Int;kotlin.collections.List<com.xemantic.markanywhere.compose.TableCell>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/TableRow.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/TableRow.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/TableRow.toString|toString(){}[0]
+}
+
+final class com.xemantic.markanywhere.compose/ThematicBreak : com.xemantic.markanywhere.compose/Block { // com.xemantic.markanywhere.compose/ThematicBreak|null[0]
+    constructor <init>(kotlin/Int) // com.xemantic.markanywhere.compose/ThematicBreak.<init>|<init>(kotlin.Int){}[0]
+
+    final val id // com.xemantic.markanywhere.compose/ThematicBreak.id|{}id[0]
+        final fun <get-id>(): kotlin/Int // com.xemantic.markanywhere.compose/ThematicBreak.id.<get-id>|<get-id>(){}[0]
+
+    final fun component1(): kotlin/Int // com.xemantic.markanywhere.compose/ThematicBreak.component1|component1(){}[0]
+    final fun copy(kotlin/Int = ...): com.xemantic.markanywhere.compose/ThematicBreak // com.xemantic.markanywhere.compose/ThematicBreak.copy|copy(kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.xemantic.markanywhere.compose/ThematicBreak.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.xemantic.markanywhere.compose/ThematicBreak.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.xemantic.markanywhere.compose/ThematicBreak.toString|toString(){}[0]
+}
+
+final object com.xemantic.markanywhere.compose/Markanywhere { // com.xemantic.markanywhere.compose/Markanywhere|null[0]
+    final val components // com.xemantic.markanywhere.compose/Markanywhere.components|{}components[0]
+        final fun <get-components>(androidx.compose.runtime/Composer?, kotlin/Int): com.xemantic.markanywhere.compose/MarkanywhereComponents // com.xemantic.markanywhere.compose/Markanywhere.components.<get-components>|<get-components>(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+    final val onLinkClick // com.xemantic.markanywhere.compose/Markanywhere.onLinkClick|{}onLinkClick[0]
+        final fun <get-onLinkClick>(androidx.compose.runtime/Composer?, kotlin/Int): kotlin/Function1<kotlin/String, kotlin/Unit>? // com.xemantic.markanywhere.compose/Markanywhere.onLinkClick.<get-onLinkClick>|<get-onLinkClick>(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+    final val style // com.xemantic.markanywhere.compose/Markanywhere.style|{}style[0]
+        final fun <get-style>(androidx.compose.runtime/Composer?, kotlin/Int): com.xemantic.markanywhere.compose/MarkanywhereStyle // com.xemantic.markanywhere.compose/Markanywhere.style.<get-style>|<get-style>(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+}
+
+final object com.xemantic.markanywhere.compose/MarkanywhereDefaults { // com.xemantic.markanywhere.compose/MarkanywhereDefaults|null[0]
+    final fun style(androidx.compose.runtime/Composer?, kotlin/Int): com.xemantic.markanywhere.compose/MarkanywhereStyle // com.xemantic.markanywhere.compose/MarkanywhereDefaults.style|style(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+}
+
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_BlockQuote$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_BlockQuote$stableprop|#static{}com_xemantic_markanywhere_compose_BlockQuote$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_CodeBlock$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_CodeBlock$stableprop|#static{}com_xemantic_markanywhere_compose_CodeBlock$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_FrontMatter$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_FrontMatter$stableprop|#static{}com_xemantic_markanywhere_compose_FrontMatter$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_FrontMatterEntry$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_FrontMatterEntry$stableprop|#static{}com_xemantic_markanywhere_compose_FrontMatterEntry$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Heading$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Heading$stableprop|#static{}com_xemantic_markanywhere_compose_Heading$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_HtmlBlock$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_HtmlBlock$stableprop|#static{}com_xemantic_markanywhere_compose_HtmlBlock$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineContent$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineContent$stableprop|#static{}com_xemantic_markanywhere_compose_InlineContent$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineSpan$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineSpan$stableprop|#static{}com_xemantic_markanywhere_compose_InlineSpan$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Code$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Code$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Code$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Emphasis$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Emphasis$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Emphasis$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Highlight$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Highlight$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Highlight$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Image$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Image$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Image$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Link$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Link$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Link$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Math$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Math$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Math$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Strikethrough$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Strikethrough$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Strikethrough$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Strong$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Strong$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Strong$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Subscript$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Subscript$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Subscript$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Superscript$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Superscript$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Superscript$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Underline$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Underline$stableprop|#static{}com_xemantic_markanywhere_compose_InlineStyle_Underline$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ListBlock$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ListBlock$stableprop|#static{}com_xemantic_markanywhere_compose_ListBlock$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ListItem$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ListItem$stableprop|#static{}com_xemantic_markanywhere_compose_ListItem$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Markanywhere$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Markanywhere$stableprop|#static{}com_xemantic_markanywhere_compose_Markanywhere$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereComponents$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereComponents$stableprop|#static{}com_xemantic_markanywhere_compose_MarkanywhereComponents$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDefaults$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDefaults$stableprop|#static{}com_xemantic_markanywhere_compose_MarkanywhereDefaults$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDocument$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDocument$stableprop|#static{}com_xemantic_markanywhere_compose_MarkanywhereDocument$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDocumentBuilder$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDocumentBuilder$stableprop|#static{}com_xemantic_markanywhere_compose_MarkanywhereDocumentBuilder$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereState$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereState$stableprop|#static{}com_xemantic_markanywhere_compose_MarkanywhereState$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereStyle$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereStyle$stableprop|#static{}com_xemantic_markanywhere_compose_MarkanywhereStyle$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MathBlock$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MathBlock$stableprop|#static{}com_xemantic_markanywhere_compose_MathBlock$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Paragraph$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Paragraph$stableprop|#static{}com_xemantic_markanywhere_compose_Paragraph$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Table$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Table$stableprop|#static{}com_xemantic_markanywhere_compose_Table$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_TableCell$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_TableCell$stableprop|#static{}com_xemantic_markanywhere_compose_TableCell$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_TableRow$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_TableRow$stableprop|#static{}com_xemantic_markanywhere_compose_TableRow$stableprop[0]
+final val com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ThematicBreak$stableprop // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ThematicBreak$stableprop|#static{}com_xemantic_markanywhere_compose_ThematicBreak$stableprop[0]
+
+final fun (androidx.compose.foundation.lazy/LazyListScope).com.xemantic.markanywhere.compose/markanywhere(com.xemantic.markanywhere.compose/MarkanywhereDocument, kotlin/Any? = ...) // com.xemantic.markanywhere.compose/markanywhere|markanywhere@androidx.compose.foundation.lazy.LazyListScope(com.xemantic.markanywhere.compose.MarkanywhereDocument;kotlin.Any?){}[0]
+final fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.compose/asMarkanywhereDocuments(): kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere.compose/MarkanywhereDocument> // com.xemantic.markanywhere.compose/asMarkanywhereDocuments|asMarkanywhereDocuments@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
+final fun com.xemantic.markanywhere.compose/FollowListEnd(androidx.compose.foundation.lazy/LazyListState, kotlin/Any?, androidx.compose.runtime/Composer?, kotlin/Int) // com.xemantic.markanywhere.compose/FollowListEnd|FollowListEnd(androidx.compose.foundation.lazy.LazyListState;kotlin.Any?;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/Markanywhere(com.xemantic.markanywhere.compose/MarkanywhereDocument, androidx.compose.ui/Modifier?, com.xemantic.markanywhere.compose/MarkanywhereStyle?, com.xemantic.markanywhere.compose/MarkanywhereComponents?, kotlin/Function1<kotlin/String, kotlin/Unit>?, kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/Markanywhere|Markanywhere(com.xemantic.markanywhere.compose.MarkanywhereDocument;androidx.compose.ui.Modifier?;com.xemantic.markanywhere.compose.MarkanywhereStyle?;com.xemantic.markanywhere.compose.MarkanywhereComponents?;kotlin.Function1<kotlin.String,kotlin.Unit>?;kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/Markanywhere(kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>, androidx.compose.ui/Modifier?, com.xemantic.markanywhere.compose/MarkanywhereStyle?, com.xemantic.markanywhere.compose/MarkanywhereComponents?, kotlin/Function1<kotlin/String, kotlin/Unit>?, kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/Markanywhere|Markanywhere(kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>;androidx.compose.ui.Modifier?;com.xemantic.markanywhere.compose.MarkanywhereStyle?;com.xemantic.markanywhere.compose.MarkanywhereComponents?;kotlin.Function1<kotlin.String,kotlin.Unit>?;kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereBlock(com.xemantic.markanywhere.compose/Block, androidx.compose.runtime/Composer?, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereBlock|MarkanywhereBlock(com.xemantic.markanywhere.compose.Block;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereBlockQuote(com.xemantic.markanywhere.compose/BlockQuote, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereBlockQuote|MarkanywhereBlockQuote(com.xemantic.markanywhere.compose.BlockQuote;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereBlocks(kotlin.collections/List<com.xemantic.markanywhere.compose/Block>, androidx.compose.ui/Modifier?, androidx.compose.ui.unit/Dp, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereBlocks|MarkanywhereBlocks(kotlin.collections.List<com.xemantic.markanywhere.compose.Block>;androidx.compose.ui.Modifier?;androidx.compose.ui.unit.Dp;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereCodeBlock(com.xemantic.markanywhere.compose/CodeBlock, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereCodeBlock|MarkanywhereCodeBlock(com.xemantic.markanywhere.compose.CodeBlock;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereFrontMatter(com.xemantic.markanywhere.compose/FrontMatter, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereFrontMatter|MarkanywhereFrontMatter(com.xemantic.markanywhere.compose.FrontMatter;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereHeading(com.xemantic.markanywhere.compose/Heading, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereHeading|MarkanywhereHeading(com.xemantic.markanywhere.compose.Heading;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereHtmlBlock(com.xemantic.markanywhere.compose/HtmlBlock, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereHtmlBlock|MarkanywhereHtmlBlock(com.xemantic.markanywhere.compose.HtmlBlock;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereImage(com.xemantic.markanywhere.compose/InlineStyle.Image, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereImage|MarkanywhereImage(com.xemantic.markanywhere.compose.InlineStyle.Image;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereList(com.xemantic.markanywhere.compose/ListBlock, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereList|MarkanywhereList(com.xemantic.markanywhere.compose.ListBlock;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereMathBlock(com.xemantic.markanywhere.compose/MathBlock, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereMathBlock|MarkanywhereMathBlock(com.xemantic.markanywhere.compose.MathBlock;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereParagraph(com.xemantic.markanywhere.compose/Paragraph, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereParagraph|MarkanywhereParagraph(com.xemantic.markanywhere.compose.Paragraph;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereTable(com.xemantic.markanywhere.compose/Table, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereTable|MarkanywhereTable(com.xemantic.markanywhere.compose.Table;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereText(com.xemantic.markanywhere.compose/InlineContent, androidx.compose.ui.text/TextStyle, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereText|MarkanywhereText(com.xemantic.markanywhere.compose.InlineContent;androidx.compose.ui.text.TextStyle;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/MarkanywhereThematicBreak(com.xemantic.markanywhere.compose/ThematicBreak, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/MarkanywhereThematicBreak|MarkanywhereThematicBreak(com.xemantic.markanywhere.compose.ThematicBreak;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/ProvideMarkanywhere(com.xemantic.markanywhere.compose/MarkanywhereStyle?, com.xemantic.markanywhere.compose/MarkanywhereComponents?, kotlin/Function1<kotlin/String, kotlin/Unit>?, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.xemantic.markanywhere.compose/ProvideMarkanywhere|ProvideMarkanywhere(com.xemantic.markanywhere.compose.MarkanywhereStyle?;com.xemantic.markanywhere.compose.MarkanywhereComponents?;kotlin.Function1<kotlin.String,kotlin.Unit>?;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_BlockQuote$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_BlockQuote$stableprop_getter|com_xemantic_markanywhere_compose_BlockQuote$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_CodeBlock$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_CodeBlock$stableprop_getter|com_xemantic_markanywhere_compose_CodeBlock$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_FrontMatter$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_FrontMatter$stableprop_getter|com_xemantic_markanywhere_compose_FrontMatter$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_FrontMatterEntry$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_FrontMatterEntry$stableprop_getter|com_xemantic_markanywhere_compose_FrontMatterEntry$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Heading$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Heading$stableprop_getter|com_xemantic_markanywhere_compose_Heading$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_HtmlBlock$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_HtmlBlock$stableprop_getter|com_xemantic_markanywhere_compose_HtmlBlock$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineContent$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineContent$stableprop_getter|com_xemantic_markanywhere_compose_InlineContent$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineSpan$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineSpan$stableprop_getter|com_xemantic_markanywhere_compose_InlineSpan$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Code$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Code$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Code$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Emphasis$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Emphasis$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Emphasis$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Highlight$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Highlight$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Highlight$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Image$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Image$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Image$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Link$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Link$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Link$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Math$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Math$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Math$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Strikethrough$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Strikethrough$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Strikethrough$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Strong$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Strong$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Strong$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Subscript$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Subscript$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Subscript$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Superscript$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Superscript$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Superscript$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Underline$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_InlineStyle_Underline$stableprop_getter|com_xemantic_markanywhere_compose_InlineStyle_Underline$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ListBlock$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ListBlock$stableprop_getter|com_xemantic_markanywhere_compose_ListBlock$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ListItem$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ListItem$stableprop_getter|com_xemantic_markanywhere_compose_ListItem$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Markanywhere$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Markanywhere$stableprop_getter|com_xemantic_markanywhere_compose_Markanywhere$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereComponents$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereComponents$stableprop_getter|com_xemantic_markanywhere_compose_MarkanywhereComponents$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDefaults$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDefaults$stableprop_getter|com_xemantic_markanywhere_compose_MarkanywhereDefaults$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDocument$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDocument$stableprop_getter|com_xemantic_markanywhere_compose_MarkanywhereDocument$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDocumentBuilder$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereDocumentBuilder$stableprop_getter|com_xemantic_markanywhere_compose_MarkanywhereDocumentBuilder$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereState$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereState$stableprop_getter|com_xemantic_markanywhere_compose_MarkanywhereState$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereStyle$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MarkanywhereStyle$stableprop_getter|com_xemantic_markanywhere_compose_MarkanywhereStyle$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MathBlock$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_MathBlock$stableprop_getter|com_xemantic_markanywhere_compose_MathBlock$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Paragraph$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Paragraph$stableprop_getter|com_xemantic_markanywhere_compose_Paragraph$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Table$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_Table$stableprop_getter|com_xemantic_markanywhere_compose_Table$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_TableCell$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_TableCell$stableprop_getter|com_xemantic_markanywhere_compose_TableCell$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_TableRow$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_TableRow$stableprop_getter|com_xemantic_markanywhere_compose_TableRow$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ThematicBreak$stableprop_getter(): kotlin/Int // com.xemantic.markanywhere.compose/com_xemantic_markanywhere_compose_ThematicBreak$stableprop_getter|com_xemantic_markanywhere_compose_ThematicBreak$stableprop_getter(){}[0]
+final fun com.xemantic.markanywhere.compose/rememberMarkanywhereState(kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>, androidx.compose.runtime/Composer?, kotlin/Int): com.xemantic.markanywhere.compose/MarkanywhereState // com.xemantic.markanywhere.compose/rememberMarkanywhereState|rememberMarkanywhereState(kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+final suspend fun (kotlinx.coroutines.flow/Flow<com.xemantic.markanywhere/SemanticEvent>).com.xemantic.markanywhere.compose/toMarkanywhereDocument(): com.xemantic.markanywhere.compose/MarkanywhereDocument // com.xemantic.markanywhere.compose/toMarkanywhereDocument|toMarkanywhereDocument@kotlinx.coroutines.flow.Flow<com.xemantic.markanywhere.SemanticEvent>(){}[0]
