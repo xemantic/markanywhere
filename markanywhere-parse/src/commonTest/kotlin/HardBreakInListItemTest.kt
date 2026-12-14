@@ -486,6 +486,73 @@ class HardBreakInListItemTest {
     }
 
     @Test
+    fun `should keep the source order of an entity ref before a backslash ending a streamed heading`() = runTest {
+        // given — the same shape a list item settles through the shared rule
+        val textFlow = buildString {
+            +"# a &amp\\\n"
+            +"b\n"
+        }.chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "h1" { +"a &amp\\" }
+            "p" { +"b" }
+        }
+    }
+
+    @Test
+    fun `should keep the source order of an entity ref before a backslash hard break in a streamed paragraph`() = runTest {
+        // given
+        val textFlow = buildString {
+            +"a &amp\\\n"
+            +"b\n"
+            +"\n"
+            +"c &amp\\\n"
+        }.chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                +"a &amp"
+                "br" {}
+                +"\nb"
+            }
+            "p" { +"c &amp\\" }
+        }
+    }
+
+    @Test
+    fun `should keep a no-break space at the edges of a list item continuation line`() = runTest {
+        // given — only spaces and tabs are paragraph indentation and
+        // trailing whitespace, as in a top-level paragraph
+        val textFlow = buildString {
+            +"- a\n"
+            +"  \u00A0b\u00A0\n"
+            +"\n"
+            +"\u00A0c\u00A0\n"
+        }.chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "ul" {
+                "li" {
+                    "p" { +"a\n\u00A0b\u00A0" }
+                }
+            }
+            "p" { +"\u00A0c\u00A0" }
+        }
+    }
+
+    @Test
     fun `should round-trip a hard break inside a list item`() = runTest {
         // given — the shape the renderer writes for a `<br>` in an `<li>`
         val markdown = "- a  \n  b"

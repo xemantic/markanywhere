@@ -2722,15 +2722,7 @@ private class ParserState(
                 // GFM example 671: a `\<newline>` at the end of a heading
                 // closes the heading with the `\` rendered as literal text
                 // (no `<br/>` — headings are single-line and never continue).
-                if (escaped) {
-                    // A delimiter run held by the `\` is literal before it.
-                    if (inlineBuffer.isNotEmpty()) {
-                        +inlineBuffer.toString()
-                        inlineBuffer.clear()
-                    }
-                    +"\\"
-                    escaped = false
-                }
+                if (escaped) emitPendingEscapeAsLiteral()
                 flushInline()
                 unmark("h${mode.level}")
                 replaceMode(BlockMode.Start)
@@ -2782,16 +2774,16 @@ private class ParserState(
                 // line boundary so `processParagraphContinuation` can promote it to
                 // a `<br/>` (GFM §6.7) once continuation is confirmed, or discard it
                 // if the paragraph ends here.
-                if (escaped) {
-                    // Backslash immediately before `\n` is a hard line break (GFM §6.7).
-                    // Reuse the trailing-space tally so `emitParagraphLineBreak` produces
-                    // `<br/>` once the next line confirms continuation. Also flag the
-                    // backslash so paragraph-close paths can emit it as literal text
-                    // (`<p>foo\</p>`, GFM example 669).
-                    escaped = false
-                    paragraphTrailingSpaces = 2
-                    paragraphTrailingBackslash = true
-                }
+                // A pending backslash escape here is the line's last char
+                // (a space after it flows through inline processing), so it
+                // asks for a backslash hard break (GFM §6.7) — the rule shared
+                // with the line-buffered paths.
+                recordLineEnd(
+                    settleLineEnd(
+                        endsWithBackslash = escaped,
+                        trailingSpaces = paragraphTrailingSpaces
+                    )
+                )
                 flushInline()
                 lineBuffer.clear()
                 atLineStart = true
@@ -2892,7 +2884,11 @@ private class ParserState(
      * items.
      */
     private suspend fun SemanticEventScope.captureLineEnd(line: String) {
-        val lineEnd = settleLineEnd(line)
+        recordLineEnd(settleLineEnd(line))
+    }
+
+    /** Record [lineEnd] in the top-level paragraph's trailing tally. */
+    private fun recordLineEnd(lineEnd: LineEnd) {
         paragraphTrailingSpaces = if (lineEnd == LineEnd.SOFT) 0 else 2
         paragraphTrailingBackslash = lineEnd == LineEnd.BACKSLASH
     }
@@ -2906,23 +2902,36 @@ private class ParserState(
      * trailing ASCII spaces ask for a hard break. Must run before
      * [flushInline], which would drop the pending backslash.
      */
-    private suspend fun SemanticEventScope.settleLineEnd(line: String): LineEnd {
+    private suspend fun SemanticEventScope.settleLineEnd(line: String): LineEnd =
+        settleLineEnd(
+            endsWithBackslash = line.endsWith('\\'),
+            trailingSpaces = line.length - line.trimEnd(' ').length
+        )
+
+    /**
+     * [settleLineEnd] for a line whose raw text is no longer at hand: whether
+     * it [endsWithBackslash] and how many [trailingSpaces] it ends with.
+     */
+    private suspend fun SemanticEventScope.settleLineEnd(
+        endsWithBackslash: Boolean,
+        trailingSpaces: Int
+    ): LineEnd {
         if (escaped) {
-            if (line.endsWith('\\')) {
+            if (endsWithBackslash) {
                 escaped = false
                 return LineEnd.BACKSLASH
             }
             emitPendingEscapeAsLiteral()
         }
-        return if (line.length - line.trimEnd(' ').length >= 2) LineEnd.SPACES
-        else LineEnd.SOFT
+        return if (trailingSpaces >= 2) LineEnd.SPACES else LineEnd.SOFT
     }
 
     /**
      * Resolve a `\` left pending in [escaped] at the end of a line's content
      * as escaping nothing: like the `escaped` branch of [processInlineCharImpl]
      * before a non-punctuation char, it first writes what the `\` held — an
-     * in-flight entity ref, a delimiter run ([ESCAPE_HELD_RUNS]) — as literal
+     * in-flight entity ref, a delimiter run ([ESCAPE_HELD_RUNS], or a
+     * toggle run before an emphasis run, `~~*`) — as literal
      * text, then the `\` itself, so the text keeps its source order. Open
      * spans stay open around it, for [flushInline] to close.
      */
@@ -2930,7 +2939,7 @@ private class ParserState(
         escaped = false
         if (inEntityRef) abortEntityRef()
         val run = inlineBuffer.toString()
-        if (run in ESCAPE_HELD_RUNS) {
+        if (run in ESCAPE_HELD_RUNS || inlineBuffer.isToggleThenEmphasisRun()) {
             inlineBuffer.clear()
             +run
         }
@@ -3289,7 +3298,9 @@ private class ParserState(
         ctx: ListContext,
         line: String
     ) {
-        processInlineContent(line.trim())
+        // Only spaces and tabs are indentation and trailing whitespace — a
+        // no-break space is content, as in a top-level paragraph.
+        processInlineContent(line.trim(' ', '\t'))
         ctx.lineEnd = settleLineEnd(line)
         flushInline()
     }
@@ -5221,6 +5232,9 @@ private class ParserState(
             val cell = cells.getOrNull(i)?.trim().orEmpty()
             if (cell.isNotEmpty()) {
                 processInlineContent(cell)
+                // A cell has no hard break, so a trailing `\` is literal
+                // text — [flushInline] alone would drop it.
+                if (escaped) emitPendingEscapeAsLiteral()
                 flushInline()
             }
             unmark(tag)
