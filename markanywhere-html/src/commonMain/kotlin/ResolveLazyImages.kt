@@ -287,9 +287,6 @@ private val DECODABLE_IMAGE_TYPES = setOf(
     "image/x-xbitmap",
 )
 
-/** Whether this URL attribute value is a `data:` URI, read as the URL parser reads it. */
-internal fun String.isDataUrl(): Boolean = normalizeUrl().urlScheme()?.asciiLowercase() == "data"
-
 /**
  * Whether this URL attribute value names a resource a reader could fetch
  * outside the captured page — the one check behind every placeholder rule of

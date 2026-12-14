@@ -60,8 +60,7 @@ import kotlinx.coroutines.flow.onEach
  * - **Keep the source, drop the fallbacks**: `iframe`, `video`, `audio`,
  *   `object`, `embed` survive as elements carrying what they embed (see
  *   [EMBEDDED_CONTENT_ATTRS], less a placeholder URL — a `data:` payload, a
- *   `blob:` or script URL — under [SvgMode.RESOLVE], and dropped whole when
- *   that leaves one with nothing to name or follow); their children are fallback content for a
+ *   `blob:` or script URL — under [SvgMode.RESOLVE]); their children are fallback content for a
  *   renderer we have no equivalent for and are discarded. The one exception
  *   is the **document a same-origin frame embeds**, which a capture nests
  *   inside its `iframe` / `object` as an `html` element: its body is content
@@ -674,19 +673,8 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
             if (svgMode == SvgMode.PRESERVE) emptyMap()
             else preserved.filter { (name, value) -> name in EMBEDDED_URL_ATTRS && !value.isResourceUrl() }
         val attributes = preserved - placeholders.keys
-        // Left with no source, no name, no ref and no on-screen controls, the
-        // element says nothing — unless it is a frame whose document a capture
-        // may have nested in it: only a `data:` document has an opaque origin,
-        // and so none nested, and only without a `srcdoc`, which overrides the
-        // `src` and is same-origin. (Waiting for a nested `html` instead would
-        // mean holding the mark until its first child.)
-        val saysNothing = placeholders.isNotEmpty() &&
-            attributes.keys.none { it in EMBEDDED_URL_ATTRS || it in EMBEDDED_NAME_ATTRS || it == "controls" } &&
-            (event.name !in FRAME_TAGS || (event["srcdoc"] == null && placeholders.values.all { it.isDataUrl() }))
-        if (!saysNothing) {
-            preserve(event.name, attributes) {
-                if (event.name in FRAME_TAGS) children(mode = "frame")
-            }
+        preserve(event.name, attributes) {
+            if (event.name in FRAME_TAGS) children(mode = "frame")
         }
     }
     match("html", mode = "frame") { children(mode = "frame") }
@@ -1065,10 +1053,6 @@ private val EMBEDDED_CONTENT_ATTRS: Map<String, Array<String>> = mapOf(
 // The attributes of [EMBEDDED_CONTENT_ATTRS] holding a URL (a `title` reading
 // "Data: …" is no `data:` URI).
 private val EMBEDDED_URL_ATTRS = setOf("src", "poster", "data")
-
-// The attributes that still say what an embedded element is, or that it is
-// actionable, once its source is gone.
-private val EMBEDDED_NAME_ATTRS = setOf("title", "aria-label", "name", AccessibilityAnnotations.REF)
 
 private val FORM_ELEMENT_ATTRS: Map<String, Array<String>> = mapOf(
     "form" to arrayOf("id", "action", "method", "enctype", "name", "target"),

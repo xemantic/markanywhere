@@ -3862,6 +3862,7 @@ class SimplifyHtmlTest {
         // then
         output sameAs semanticEvents {
             tag("video", "src" to "clip.mp4") { }
+            tag("object", "type" to "image/svg+xml") { }
             tag("iframe", "title" to "Ad") { }
             tag("embed", "src" to "a.swf") { }
         }
@@ -3890,50 +3891,6 @@ class SimplifyHtmlTest {
             tag("iframe", "title" to "Login") { }
             tag("audio", "title" to "Podcast") { }
             tag("embed", "title" to "PDF") { }
-        }
-    }
-
-    @Test
-    fun `should drop embedded content left with nothing to name or follow`() = runTest {
-        // given - once its placeholder source is gone, a nameless element
-        // embedding no document says nothing (#198)
-        val input = semanticEvents(tagged = true) {
-            "body" {
-                "object"("data" to "data:image/svg+xml,%3Csvg%3E", "type" to "image/svg+xml") { }
-                "video"("src" to "blob:https://example.com/0f9a6c1e") { }
-                "iframe"("src" to "data:text/html,%3Cp%3Ehi") { }
-                "p" { +"after" }
-            }
-        }
-
-        // when
-        val output = input.simplifyHtml()
-
-        // then
-        output sameAs semanticEvents {
-            "p" { +"after" }
-        }
-    }
-
-    @Test
-    fun `should keep a player with controls whose source is gone`() = runTest {
-        // given - the controls are on screen, a player a reader can see
-        val input = semanticEvents(tagged = true) {
-            "body" {
-                "video"("src" to "blob:https://example.com/0f9a6c1e", "controls" to "") { }
-                "video"("poster" to "data:image/jpeg;base64,/9j/4AAQ", "controls" to "") {
-                    "source"("src" to "movie.mp4") { }
-                }
-            }
-        }
-
-        // when
-        val output = input.simplifyHtml()
-
-        // then
-        output sameAs semanticEvents {
-            tag("video", "controls" to "") { }
-            tag("video", "controls" to "") { }
         }
     }
 
