@@ -48,6 +48,9 @@ import org.w3c.dom.asList
  * ([withoutCaptureAnnotations]). The one verdict it does record is shared
  * with the CDP capture: a scroll container a user can scroll
  * ([AccessibilityAnnotations.SCROLLABLE]), which a browser makes focusable.
+ * Like [AccessibilityAnnotations.REDACTED] it is part of the dump, consumed by
+ * `applyAccessibility` / `simplifyHtml` in `markanywhere-html` — rendering
+ * this stream directly, without them, writes it out as an attribute.
  */
 public fun Element.toSemanticEvents(): Flow<SemanticEvent> = semanticEvents(
     tagged = true

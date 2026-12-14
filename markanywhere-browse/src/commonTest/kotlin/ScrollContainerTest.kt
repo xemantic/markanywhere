@@ -27,8 +27,10 @@ class ScrollContainerTest {
     @Test
     fun `should mark the scroll containers a user can scroll`() = runTest {
         val dump = runInBrowser { browser ->
-            // given - lists a browser makes focusable by scrolling them, and
-            // lists it does not: clipped, and with nothing to scroll
+            // given - lists a browser makes focusable by scrolling them (one
+            // of links and buttons, which takes the list out of the tab order
+            // but not out of focusability), and lists it does not: clipped,
+            // and with nothing to scroll
             val tab = browser.get(testPageUrl("scroll-container.html"))
             tab.waitUntilLoaded()
             val session = PageSession(tab)
@@ -43,8 +45,8 @@ class ScrollContainerTest {
             .filterIsInstance<SemanticEvent.Mark>()
             .filter { it.name == "ul" }
         val scrollable = lists.filter { it[AccessibilityAnnotations.SCROLLABLE] == "true" }
-        assert(scrollable.map { it["id"] } == listOf("scrolling", "sideways"))
-        assert(lists.none { it[AccessibilityAnnotations.REF] != null })
+        assert(scrollable.map { it["id"] } == listOf("scrolling", "sideways", "links"))
+        assert(lists.filter { it["id"] != "links" }.none { it[AccessibilityAnnotations.REF] != null })
     }
 
 }

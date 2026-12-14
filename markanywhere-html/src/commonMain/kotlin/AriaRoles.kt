@@ -30,7 +30,15 @@ import com.xemantic.markanywhere.html.spec.isHtmlWhitespace
  * for older readers. A token naming no concrete role ([ARIA_ROLES]) is
  * skipped, so `role="foo heading"` is a heading, and a list of nothing but
  * such tokens is no role at all: an item whose `role="bogus"` is dropped
- * inherits its list's presentational role like an item with none.
+ * inherits its list's presentational role like an item with none. The ARIA 1.3
+ * `image` reads as its synonym `img`, so no caller has to know both.
+ *
+ * This is the context-free part of Chrome's choice, not all of it: Chrome also
+ * skips a token its context voids, which is not modelled here. A `region` or
+ * `form` token with no accessible name is skipped (`role="region navigation"`
+ * with no name is a navigation in Chrome, a `region` here), and so is a
+ * `listitem` / `option` / `treeitem` outside its required parent
+ * (`<div role="listitem heading">` outside a list is a heading in Chrome).
  *
  * Every operator deciding by role reads it here, so `simplifyHtml` promoting a
  * `<div>` and `labelActionableElements` judging it a control cannot read one
@@ -45,7 +53,7 @@ internal fun Mark.explicitRole(): String? {
         while (index < role.length && !role[index].isHtmlWhitespace()) index++
         if (index > start) {
             val token = role.substring(start, index).asciiLowercase()
-            if (token in ARIA_ROLES) return token
+            if (token in ARIA_ROLES) return ROLE_SYNONYMS[token] ?: token
         }
     }
     return null
@@ -56,8 +64,9 @@ internal fun Mark.explicitRole(): String? {
  * with the ARIA 1.3 additions, the Digital Publishing (`doc-*`) and Graphics
  * (`graphics-*`) modules. The abstract roles (`landmark`, `section`, `widget`,
  * …) are deliberately absent — an author must not use them, and a browser
- * skips them like an unknown token. Verified live against Chrome's computed
- * role of `<table role="…">`.
+ * skips them like an unknown token. Which tokens Chrome recognises at all was
+ * verified live against its computed role of `<table role="…">` — a context
+ * where none of the context-dependent skips of [explicitRole] applies.
  */
 private val ARIA_ROLES = setOf(
     // WAI-ARIA 1.2
@@ -90,6 +99,9 @@ private val ARIA_ROLES = setOf(
     "doc-preface", "doc-prologue", "doc-pullquote", "doc-qna", "doc-subtitle",
     "doc-tip", "doc-toc",
 )
+
+// Roles recognised under two names, read as the one the operators match.
+private val ROLE_SYNONYMS = mapOf("image" to "img")
 
 /**
  * Whether the author removed this element's semantics with an explicit

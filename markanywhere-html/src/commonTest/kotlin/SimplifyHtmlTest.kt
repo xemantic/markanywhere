@@ -993,6 +993,24 @@ class SimplifyHtmlTest {
     }
 
     @Test
+    fun `should promote the ARIA 1_3 role image like role img`() = runTest {
+        // given — ARIA 1.3 adds `image` as a synonym of `img`
+        val input = semanticEvents(tagged = true) {
+            "div"("role" to "image", "aria-label" to "Logo") { +"ACME" }
+            "span"("role" to "foo IMAGE", "title" to "Avatar") { +"JD" }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then — named, not unwrapped
+        output sameAs semanticEvents {
+            "img"("aria-label" to "Logo", "alt" to "Logo") { }
+            "img"("alt" to "Avatar") { }
+        }
+    }
+
+    @Test
     fun `should promote role separator to a thematic break`() = runTest {
         // when
         val input = semanticEvents(tagged = true) {

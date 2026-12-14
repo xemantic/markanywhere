@@ -1944,13 +1944,16 @@ class CapturePageTest {
                         layoutNodeIndex = laidOut,
                         layoutStyles = laidOut.map {
                             val node = nodes[it]
-                            listOfNotNull(
+                            // one slot per requested style, -1 for one not
+                            // reported, as Blink writes it: dropping it would
+                            // shift every later style into its slot
+                            listOf(
                                 node.display,
                                 node.visibility,
                                 if (!node.textSecurityReported) null else if (node.masked) "disc" else "none",
                                 node.overflow,
                                 node.overflow,
-                            ).map(::string)
+                            ).map { style -> style?.let(::string) ?: -1 }
                         },
                         layoutScrollRects = laidOut.map { nodes[it].scrollSize.toRect() },
                         layoutClientRects = laidOut.map { nodes[it].clientSize.toRect() },
