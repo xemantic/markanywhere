@@ -593,11 +593,15 @@ class SimplifyHtmlTest {
 
     @Test
     fun `should unwrap an a without href the capture found actionable even when keeping fragment targets`() = runTest {
-        // given - a scripted toggle wired with `addEventListener`: no markup
-        // gives it away, but the capture's ref does, even when the caller did
-        // not keep the ref (issue #196)
+        // given - an editing host is focusable, so the capture gave it a ref,
+        // which gives the control away even when the caller did not keep the
+        // ref and no role, tabindex or handler does (issue #196)
         val input = semanticEvents(tagged = true) {
-            "p" { "a"("id" to "menu-toggle", AccessibilityAnnotations.REF to "12") { +"Menu" } }
+            "p" {
+                "a"("id" to "note", "contenteditable" to "true", AccessibilityAnnotations.REF to "12") {
+                    +"Note"
+                }
+            }
         }
 
         // when
@@ -605,7 +609,30 @@ class SimplifyHtmlTest {
 
         // then
         output sameAs semanticEvents {
-            "p" { +"Menu" }
+            "p" { +"Note" }
+        }
+    }
+
+    @Test
+    fun `should keep a captured skip link target whose ref only a negative tabindex explains`() = runTest {
+        // given - Blink reports a `tabindex="-1"` element focusable, so the
+        // capture gives the skip-link target a ref too (issue #196)
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a"("id" to "main-content", "tabindex" to "-1", AccessibilityAnnotations.REF to "3") { }
+                +"Content"
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml(keepFragmentTargets = true)
+
+        // then
+        output sameAs semanticEvents {
+            "p" {
+                tag("a", "id" to "main-content") { }
+                +"Content"
+            }
         }
     }
 

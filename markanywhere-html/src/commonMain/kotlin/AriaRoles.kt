@@ -168,6 +168,13 @@ internal fun Mark.isTabbableByTabindex(): Boolean =
     this["tabindex"]?.htmlIntegerSign()?.let { it >= 0 } == true
 
 /**
+ * Whether a negative `tabindex` makes this element focusable outside the tab
+ * order (the skip-link target's `tabindex="-1"`).
+ */
+internal fun Mark.hasNegativeTabindex(): Boolean =
+    this["tabindex"]?.htmlIntegerSign() == -1
+
+/**
  * The sign (`-1`, `0` or `1`) of the integer the HTML rules for parsing
  * integers read here, or `null` when they read none — only the sign, so a
  * value of any length cannot overflow.

@@ -220,7 +220,8 @@ import kotlinx.coroutines.flow.onEach
  *   a fence it even becomes literal text). A target is an anchor with a
  *   non-blank `id` or `name` (fragment navigation resolves a `#name` against
  *   an element's `id` and, for an `<a>` alone, its `name`) that is no script
- *   hook — one the capture found actionable, or carrying an ARIA role, a
+ *   hook — one the capture found actionable (other than by a negative
+ *   `tabindex` alone), or carrying an ARIA role, a
  *   `tabindex` that puts it in the tab order or an event handler attribute,
  *   is a scripted control whose `id` is a hook for code, not a place to link
  *   to, so it is unwrapped even here (a skip-link target's `tabindex="-1"`
@@ -1034,9 +1035,14 @@ internal fun SemanticEvent.Mark.isHyperlink(): Boolean = "href" in attributes
  * A scripted control's `id` is a hook for code (Bing's
  * `<a id="sw_clx" role="button" tabindex="0">`), not a target, so an anchor is
  * none when any of these gives it away (issue #196):
- * - the capture's actionable verdict ([AccessibilityAnnotations.REF]) — the
- *   only signal for handlers attached with `addEventListener`; read even when
- *   the caller did not keep the ref, since it is a fact about the element;
+ * - the capture's actionable verdict ([AccessibilityAnnotations.REF]), read
+ *   even when the caller did not keep the ref, since it is a fact about the
+ *   element. The capture gives a ref to whatever Blink reports focusable or
+ *   gives an actionable role, so a ref mostly repeats a signal below — but not
+ *   always: an editing host (`contenteditable`) is focusable with none of
+ *   them, as may be whatever else Blink makes focusable. A ref that a negative
+ *   `tabindex` alone explains does not count, though: Blink reports
+ *   `tabindex="-1"` focusable, so every captured skip-link target carries one;
  * - an ARIA role ([explicitRole]): a role on a placeholder anchor exists only to
  *   expose it as a widget. Any recognised role counts, `presentation` / `none`
  *   included (nothing about a plain target needs one), while a token the
@@ -1047,7 +1053,7 @@ internal fun SemanticEvent.Mark.isHyperlink(): Boolean = "href" in attributes
  * - an event handler content attribute ([EVENT_HANDLER_ATTRIBUTES]).
  */
 private fun SemanticEvent.Mark.isFragmentTarget(): Boolean {
-    if (AccessibilityAnnotations.REF in attributes) return false
+    if (AccessibilityAnnotations.REF in attributes && !hasNegativeTabindex()) return false
     if (explicitRole() != null || isTabbableByTabindex()) return false
     if (attributes.keys.any { it.asciiLowercase() in EVENT_HANDLER_ATTRIBUTES }) return false
     return this["id"]?.isHtmlBlank() == false || this["name"]?.isHtmlBlank() == false
