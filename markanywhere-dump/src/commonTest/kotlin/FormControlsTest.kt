@@ -421,6 +421,31 @@ class FormControlsTest {
         assert(live == mapOf("autocomplete" to "cc-exp-month", redacted to "empty"))
     }
 
+    /**
+     * A `multiple` select submits every option it has selected, so a secret
+     * one holds a secret once any of them submits a value — a placeholder
+     * submitting `""` selected before it notwithstanding. Issue #190.
+     */
+    @Test
+    fun `should mark a secret multiple select filled by any selected option with a value`() {
+        // given
+        val select = mapOf("autocomplete" to "cc-number", "multiple" to "")
+
+        // when
+        val filled = capturedAttributes("select", select, FormControlState(value = selectValue(listOf("", "4111"))))
+        val empty = capturedAttributes("select", select, FormControlState(value = selectValue(listOf("", ""))))
+        val none = capturedAttributes("select", select, FormControlState(value = selectValue(emptyList())))
+
+        // then
+        assert(filled == select + (redacted to "filled"))
+        assert(empty == select + (redacted to "empty"))
+        assert(none == select + (redacted to "empty"))
+        assert(selectValue(listOf("05", "06")) == "05")
+        assert(selectValue(listOf("", "06")) == "06")
+        assert(selectValue(listOf("")) == "")
+        assert(selectValue(emptyList()) == null)
+    }
+
     @Test
     fun `should keep the chosen option of a select that holds no secret`() {
         // given

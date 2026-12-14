@@ -1196,10 +1196,12 @@ class CapturePageTest {
      * marked `selected`, whatever its size, and a single-choice one (a
      * display size of at most 1, an unparsable or overflowing `size` reading
      * as none) with no marked option selects its first option that is not
-     * disabled — by itself or by its parent `<optgroup>` — which is the value
-     * the form submits. A list box or a `multiple` select selects only what
-     * the markup marks. The options keep their markup `selected` as it is,
-     * the selection having not been read. Issue #131.
+     * disabled — by itself or by its nearest `<optgroup>` ancestor, through a
+     * `<div>` of a customizable select too — which is the value the form
+     * submits. A list box or a `multiple` select selects only what the markup
+     * marks, a `multiple` one `filled` once any of them has a value. The
+     * options keep their markup `selected` as it is, the selection having not
+     * been read. Issues #131, #190.
      */
     @Test
     fun `should judge a secret select by its markup selection when the snapshot omits selection`() = runTest {
@@ -1228,7 +1230,7 @@ class CapturePageTest {
             node("OPTION", node("OPTGROUP", it, "disabled" to ""), "value" to "a")
             node("OPTION", it, "value" to "")
         }
-        // only a parent optgroup disables an option
+        // an optgroup disables an option through a div of a customizable select
         secretSelect().let {
             node("OPTION", node("DIV", node("OPTGROUP", it, "disabled" to "")), "value" to "b")
             node("OPTION", it, "value" to "")
@@ -1245,6 +1247,11 @@ class CapturePageTest {
         // nor does a multiple select
         secretSelect("multiple" to "").let {
             node("OPTION", it, "value" to "f")
+        }
+        // a multiple select is filled by any marked option with a value
+        secretSelect("multiple" to "").let {
+            node("OPTION", it, "value" to "", "selected" to "")
+            node("OPTION", it, "value" to "4111", "selected" to "")
         }
         // a size parsed as an HTML non-negative integer
         secretSelect("size" to " +1").let {
@@ -1306,7 +1313,7 @@ class CapturePageTest {
                         }
                         "option"("value" to "", DISPLAY to "block") { }
                     }
-                    "select"("autocomplete" to "cc-exp-month", REDACTED to "filled", DISPLAY to "block") {
+                    "select"("autocomplete" to "cc-exp-month", REDACTED to "empty", DISPLAY to "block") {
                         "optgroup"("disabled" to "", DISPLAY to "block") {
                             "div"(DISPLAY to "block") {
                                 "option"("value" to "b", DISPLAY to "block") { }
@@ -1323,6 +1330,10 @@ class CapturePageTest {
                     }
                     "select"("autocomplete" to "cc-exp-month", "multiple" to "", REDACTED to "empty", DISPLAY to "block") {
                         "option"("value" to "f", DISPLAY to "block") { }
+                    }
+                    "select"("autocomplete" to "cc-exp-month", "multiple" to "", REDACTED to "filled", DISPLAY to "block") {
+                        "option"("value" to "", DISPLAY to "block") { }
+                        "option"("value" to "4111", DISPLAY to "block") { }
                     }
                     "select"("autocomplete" to "cc-exp-month", "size" to " +1", REDACTED to "filled", DISPLAY to "block") {
                         "option"("value" to "h", DISPLAY to "block") { }
@@ -1346,11 +1357,12 @@ class CapturePageTest {
     /**
      * The option a single secret select selects implicitly is its secret as
      * much as one the snapshot reports selected — and with the selection
-     * unread any other option may be the one chosen — so every option is
-     * taken out of a name when the snapshot omits `optionSelected`. Issue #131.
+     * unread any other option may be the one chosen — so every option, the
+     * implicitly selected one and every other, is taken out of a name when the
+     * snapshot omits `optionSelected`. Issues #131, #190.
      */
     @Test
-    fun `should take the implicitly selected option of a secret select out of a name`() = runTest {
+    fun `should take the implicitly selected option and every other of a secret select out of a name`() = runTest {
         // given
         val page = NamedNodes(
             Node("SELECT", parent = 1, attributes = mapOf("autocomplete" to "cc-exp-month")),
@@ -1375,6 +1387,38 @@ class CapturePageTest {
             }
             "button"("aria-labelledby" to "x", DISPLAY to "block", "aria-label" to "Expires") { }
             "button"("aria-labelledby" to "y", DISPLAY to "block", "aria-label" to "Expires") { }
+        }
+    }
+
+    /**
+     * A `multiple` select submits every option it has selected, so a secret
+     * one is `filled` once any selected option has a value — not judged by
+     * the first one, a placeholder submitting `""` — and each selected option
+     * with a value is its secret, taken out of a name. Issue #190.
+     */
+    @Test
+    fun `should judge a secret multiple select by every option it has selected`() = runTest {
+        // given
+        val page = NamedNodes(
+            Node("SELECT", parent = 1, attributes = mapOf("autocomplete" to "cc-number", "multiple" to "")),
+            Node("OPTION", parent = 2, laidOut = false, selected = true, attributes = mapOf("value" to "")),
+            Node("#text", parent = 3, text = "Pick"),
+            Node("OPTION", parent = 2, laidOut = false, selected = true, attributes = mapOf("value" to "4111")),
+            Node("#text", parent = 5, text = "Visa 4111"),
+            Node("BUTTON", parent = 1, attributes = mapOf("aria-labelledby" to "x")),
+        )
+        val axNames = mapOf(7 to "Card Visa 4111")
+
+        // when
+        val events = page.capture(axNames)
+
+        // then
+        events sameAs page.expected {
+            "select"("autocomplete" to "cc-number", "multiple" to "", REDACTED to "filled", DISPLAY to "block") {
+                "option"("value" to "", DISPLAY to "none") { +"Pick" }
+                "option"("value" to "4111", DISPLAY to "none") { +"Visa 4111" }
+            }
+            "button"("aria-labelledby" to "x", DISPLAY to "block", "aria-label" to "Card") { }
         }
     }
 

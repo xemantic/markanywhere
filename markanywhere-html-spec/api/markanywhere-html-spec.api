@@ -12,6 +12,11 @@ public final class com/xemantic/markanywhere/html/spec/HtmlElementsKt {
 	public static final fun getHTML_VOID_ELEMENTS ()Ljava/util/Set;
 }
 
+public final class com/xemantic/markanywhere/html/spec/HtmlIntegersKt {
+	public static final fun parseHtmlInteger (Ljava/lang/String;)Ljava/lang/Integer;
+	public static final fun parseHtmlNonNegativeInteger (Ljava/lang/String;)Ljava/lang/Integer;
+}
+
 public final class com/xemantic/markanywhere/html/spec/HtmlWhitespaceKt {
 	public static final fun isHtmlBlank (Ljava/lang/String;)Z
 	public static final fun isHtmlWhitespace (C)Z

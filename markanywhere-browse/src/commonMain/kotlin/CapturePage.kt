@@ -33,11 +33,12 @@ import com.xemantic.markanywhere.dump.isRedactedControl
 import com.xemantic.markanywhere.dump.isUserScrollable
 import com.xemantic.markanywhere.dump.readsMaskedState
 import com.xemantic.markanywhere.dump.secretValueTexts
+import com.xemantic.markanywhere.dump.selectValue
 import com.xemantic.markanywhere.dump.unrecordedDisplayOfChildren
 import com.xemantic.markanywhere.dump.withCaptureFormat
 import com.xemantic.markanywhere.dump.withoutCaptureAnnotations
 import com.xemantic.markanywhere.html.spec.isHiddenUntilFound
-import com.xemantic.markanywhere.html.spec.isHtmlWhitespace
+import com.xemantic.markanywhere.html.spec.parseHtmlNonNegativeInteger
 import com.xemantic.markanywhere.html.spec.stripAndCollapseHtmlWhitespace
 import dev.kdriver.cdp.domain.Accessibility
 import dev.kdriver.cdp.domain.CSS
@@ -727,15 +728,17 @@ internal class SnapshotDom(
     // `null` when the snapshot did not report them: unread, not "none at all"
     private val checkedInputs: Set<Int>? = nodes.inputChecked?.index?.toSet()
     private val selectedOptions: Set<Int>? = nodes.optionSelected?.index?.toSet()
-    // each select's markupSelection, read once for all its options
-    private val markupSelections = mutableMapOf<Int, Set<Int>>()
 
     /**
      * The live state of a form control (see [FormControlState]), or `null` for
      * an element that has none.
      */
     fun formState(index: Int): FormControlState? = when (val name = name(index)) {
-        "select" -> FormControlState(value = selectedValue(index))
+        // only a secret select records its value, as its filled / empty marker,
+        // so no other select's options are walked for it
+        "select" -> FormControlState(
+            value = if (isRedactedControl("select", attributeMap(index), FormControlState())) selectedValue(index) else null
+        )
         "option" -> optionState(index, select = enclosingSelect(index)?.let { attributeMap(it) })
         "textarea" -> {
             val value = inputValues[index] ?: textValues[index]
@@ -787,15 +790,17 @@ internal class SnapshotDom(
         }
 
     /**
-     * Whether the `<option>` of a `<select>` is selected: as the snapshot
-     * reports it, else as the markup selects it (see [markupSelection]) when
-     * the snapshot did not report selection.
+     * The [options] of a `<select>` it has chosen: those the snapshot reports
+     * selected — or, the selection unread, those [ifUnread] picks of them.
+     * Each caller states its own fallback here, so what the marker judges by
+     * ([selectedValue]: the markup selection) and what a secret select lends
+     * ([secretTextsOf]: every option) differ only where they say so.
      */
-    private fun isSelected(option: Int, select: Int): Boolean =
-        selectedOptions?.let { option in it } ?: (option in markupSelection(select))
+    private inline fun chosenOptions(options: List<Int>, ifUnread: (List<Int>) -> List<Int>): List<Int> =
+        selectedOptions?.let { selected -> options.filter { it in selected } } ?: ifUnread(options)
 
     /**
-     * The options the `<select>` selects by its markup alone, as the browser
+     * The [options] the `<select>` selects by its markup alone, as the browser
      * selects them on load (HTML §4.10.7, the selectedness setting
      * algorithm): a `multiple` select those marked `selected`, any other the
      * last marked option alone — and a single-choice one (a display size of
@@ -803,43 +808,77 @@ internal class SnapshotDom(
      * form submits that implicit choice, so a secret select left on it is
      * `filled`.
      *
-     * It stands in for the unread selection only in a `<select>`'s
-     * [selectedValue], computed for every select but recorded only as a
-     * secret select's `filled` / `empty` marker: the options of a capture
-     * keep their markup `selected`, and a secret select lends every option
-     * as a secret (see [secretTextsOf]), the markup bounding no live choice.
+     * It stands in for the unread selection only in a secret `<select>`'s
+     * [selectedValue], recorded as its `filled` / `empty` marker: the options
+     * of a capture keep their markup `selected`, and a secret select lends
+     * every option as a secret (see [secretTextsOf]), the markup bounding no
+     * live choice.
      */
-    private fun markupSelection(select: Int): Set<Int> = markupSelections.getOrPut(select) {
-        val options = options(select).toList()
+    private fun markupSelection(select: Int, options: List<Int>): List<Int> {
         val marked = options.filter { "selected" in attributeMap(it) }
         val attributes = attributeMap(select)
-        when {
-            "multiple" in attributes -> marked.toSet()
-            marked.isNotEmpty() -> setOf(marked.last())
-            (displaySize(attributes["size"]) ?: 1) <= 1 -> setOfNotNull(options.firstOrNull { !isDisabledOption(it) })
-            else -> emptySet()
+        return when {
+            "multiple" in attributes -> marked
+            marked.isNotEmpty() -> listOf(marked.last())
+            displaySize(attributes) <= 1 -> listOfNotNull(options.firstOrNull { !isDisabledOption(it) })
+            else -> emptyList()
         }
     }
 
-    /** The `<option>`s of a `<select>` in tree order — through an `<optgroup>`, not a nested `<datalist>`. */
-    private fun options(select: Int): Sequence<Int> =
-        descendants(select).filter { name(it) == "option" && enclosingSelect(it) == select }
+    /**
+     * The display size of a single-choice `<select>` with these [attributes]:
+     * its `size` by the HTML rules for parsing non-negative integers, else 1 —
+     * an unparsable or overflowing one included, as in Blink.
+     */
+    private fun displaySize(attributes: Map<String, String>): Int =
+        attributes["size"]?.let(::parseHtmlNonNegativeInteger) ?: 1
 
-    /** Whether the `<option>` is disabled: by its own `disabled`, or by its parent `<optgroup>`'s. */
+    /**
+     * The `<option>`s of a `<select>` in tree order — through an `<optgroup>`
+     * or a `<div>`, never into a nested `<select>` or `<datalist>`, so each is
+     * an option whose [enclosingSelect] is this select — in one walk of its
+     * subtree.
+     */
+    private fun options(select: Int): List<Int> = buildList {
+        fun walk(node: Int) {
+            for (child in children[node]) {
+                when (name(child)) {
+                    "select", "datalist" -> continue
+                    "option" -> add(child)
+                }
+                walk(child)
+            }
+        }
+        walk(select)
+    }
+
+    /**
+     * Whether the `<option>` is disabled (HTML §4.10.10): by its own
+     * `disabled`, or by that of its nearest `<optgroup>` ancestor — through a
+     * `<div>` of a customizable select too — unless a `<select>`, `<hr>`,
+     * `<datalist>` or `<option>` comes first.
+     */
     private fun isDisabledOption(option: Int): Boolean =
-        "disabled" in attributeMap(option) || ancestors(option).firstOrNull()
+        "disabled" in attributeMap(option) || ancestors(option)
+            .firstOrNull { name(it) in OPTION_DISABLED_SCOPES }
             ?.takeIf { name(it) == "optgroup" }
             ?.let { "disabled" in attributeMap(it) } == true
 
     /**
-     * The value of the option a `<select>` has selected — its `value`
-     * attribute, else its text with HTML (ASCII) whitespace stripped and
-     * collapsed, as the form would submit it — or `null` when none is. Not
-     * `trim()`: that strips an NBSP too, which the browser submits.
+     * The value of the options a `<select>` has chosen (see [selectValue]),
+     * each its `value` attribute, else its text with HTML (ASCII) whitespace
+     * stripped and collapsed, as the form would submit it — or `null` when
+     * none is chosen. Not `trim()`: that strips an NBSP too, which the
+     * browser submits.
      */
-    private fun selectedValue(select: Int): String? =
-        options(select).firstOrNull { isSelected(it, select) }
-            ?.let { option -> attributeMap(option)["value"] ?: textContent(option).stripAndCollapseHtmlWhitespace() }
+    private fun selectedValue(select: Int): String? {
+        val options = options(select)
+        return selectValue(
+            chosenOptions(options) { markupSelection(select, it) }.map { option ->
+                attributeMap(option)["value"] ?: textContent(option).stripAndCollapseHtmlWhitespace()
+            }
+        )
+    }
 
     /**
      * The text of the node's descendant text nodes whatever their display — an
@@ -1059,15 +1098,13 @@ internal class SnapshotDom(
             val select = attributeMap(index)
             // With the selection unread, every option counts as chosen: the markup
             // cannot bound what the user picked, so the capture fails closed.
-            options(index)
-                .flatMap { option ->
-                    secretValueTexts(
-                        "option",
-                        attributeMap(option),
-                        optionState(option, select, selected = selectedOptions?.let { option in it } ?: true, withText = true)
-                    )
-                }
-                .toList()
+            chosenOptions(options(index)) { it }.flatMap { option ->
+                secretValueTexts(
+                    "option",
+                    attributeMap(option),
+                    optionState(option, select, selected = true, withText = true)
+                )
+            }
         }
 
         else -> secretValueTexts(name, attributeMap(index), formState(index) ?: FormControlState())
@@ -1377,18 +1414,6 @@ private val Accessibility.AXNode.labelledByTargets: List<Accessibility.AXRelated
 private val Accessibility.AXNode.computedName: String?
     get() = (name?.value as? JsonPrimitive)?.contentOrNull
 
-/**
- * The display size a `<select>` [size] attribute declares, parsed by the HTML
- * rules for parsing non-negative integers (leading whitespace, an optional
- * sign, then digits; anything after them ignored) — or `null` when it
- * declares none or fails to parse — an overflowing number included, as in
- * Blink — the select then sized by its `multiple`.
- */
-private fun displaySize(size: String?): Int? {
-    if (size == null) return null
-    val number = size.dropWhile { it.isHtmlWhitespace() }
-    val negative = number.startsWith('-')
-    val digits = number.removePrefix(if (negative) "-" else "+").takeWhile { it in '0'..'9' }
-    val value = digits.toIntOrNull() ?: return null
-    return if (negative && value != 0) null else value
-}
+// the ancestors that decide whether an <option> is disabled: the nearest
+// optgroup, unless one of the others comes first
+private val OPTION_DISABLED_SCOPES = setOf("optgroup", "select", "hr", "datalist", "option")

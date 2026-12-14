@@ -24,6 +24,7 @@ import com.xemantic.markanywhere.dump.hasLiveFormState
 import com.xemantic.markanywhere.dump.isMaskingTextSecurity
 import com.xemantic.markanywhere.dump.isUserScrollable
 import com.xemantic.markanywhere.dump.readsMaskedState
+import com.xemantic.markanywhere.dump.selectValue
 import com.xemantic.markanywhere.dump.withoutCaptureAnnotations
 import com.xemantic.markanywhere.flow.SemanticEventScope
 import com.xemantic.markanywhere.flow.semanticEvents
@@ -143,7 +144,14 @@ private fun Element.frameDocumentElement(): Element? =
 private fun Element.formControlState(attributes: Map<String, String>): FormControlState {
     val control = asDynamic()
     return FormControlState(
-        value = stringOrNull(control.value),
+        value = when (localName) {
+            // every selected option, not the first a select's own `value` reports
+            "select" -> when (val values = selectedOptionValues(control.selectedOptions)) {
+                null -> stringOrNull(control.value)
+                else -> selectValue(values)
+            }
+            else -> stringOrNull(control.value)
+        },
         checked = booleanOrNull(control.checked),
         selected = booleanOrNull(control.selected),
         // a computed-style lookup, so only where the capture reads it
@@ -162,6 +170,16 @@ private fun Element.formControlState(attributes: Map<String, String>): FormContr
 
 /** A JS property [value] as a [String], or `null` when it is none (absent on the element). */
 private fun stringOrNull(value: dynamic): String? = if (jsTypeOf(value) == "string") value.unsafeCast<String>() else null
+
+/**
+ * The `value` of each option in a select's `selectedOptions` [collection], in
+ * tree order, or `null` when the select has no such property.
+ */
+private fun selectedOptionValues(collection: dynamic): List<String>? {
+    if (collection == null) return null
+    val length = collection.length.unsafeCast<Int>()
+    return (0 until length).mapNotNull { stringOrNull(collection.item(it).value) }
+}
 
 /** A JS property [value] as a [Boolean], or `null` when it is none (absent on the element). */
 private fun booleanOrNull(value: dynamic): Boolean? = if (jsTypeOf(value) == "boolean") value.unsafeCast<Boolean>() else null

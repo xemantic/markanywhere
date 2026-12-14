@@ -2432,11 +2432,13 @@ class ApplyAccessibilityTest {
 
     @Test
     fun `should parse tabindex and contenteditable as HTML does`() = runTest {
-        // given — a tabindex is read by its leading integer, and an invalid
-        // contenteditable value is the inherit state, not an editing host
+        // given — a tabindex is read by its leading integer (one overflowing
+        // an int fails to parse, as in Blink), and an invalid contenteditable
+        // value is the inherit state, not an editing host
         val input = semanticEvents(tagged = true) {
             "h2"("role" to "none", "tabindex" to " 1.5") { +"Focusable" }
             "h2"("role" to "none", "tabindex" to "x1") { +"Not focusable" }
+            "h2"("role" to "none", "tabindex" to "99999999999") { +"Overflows" }
             "p"("role" to "none", "contenteditable" to "PLAINTEXT-ONLY") { +"Editable" }
             "p"("role" to "none", "contenteditable" to "foo") { +"Inherits" }
         }
@@ -2448,6 +2450,7 @@ class ApplyAccessibilityTest {
         output sameAs semanticEvents(tagged = true) {
             "h2"("tabindex" to " 1.5") { +"Focusable" }
             "div"("tabindex" to "x1") { +"Not focusable" }
+            "div"("tabindex" to "99999999999") { +"Overflows" }
             "p"("contenteditable" to "PLAINTEXT-ONLY") { +"Editable" }
             "div"("contenteditable" to "foo") { +"Inherits" }
         }
