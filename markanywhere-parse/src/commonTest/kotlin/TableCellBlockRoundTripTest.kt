@@ -223,4 +223,19 @@ class TableCellBlockRoundTripTest {
         thrice sameAs twice
     }
 
+    @Test
+    fun `should keep holding a text across an empty text in a table cell`() = runTest {
+        assertCellFixpoint("a&<br>b") { "p" { +"a&" }; text(""); "p" { +"b" } }
+    }
+
+    @Test
+    fun `should drop the marker of an empty list item in a table cell`() = runTest {
+        assertCellFixpoint("x") { "ul" { "li" { } }; "p" { +"x" } }
+    }
+
+    @Test
+    fun `should write a line break in code in a table cell as a space`() = runTest {
+        assertCellFixpoint("`a b`") { "code" { +"a"; "br" { }; +"b" } }
+    }
+
 }

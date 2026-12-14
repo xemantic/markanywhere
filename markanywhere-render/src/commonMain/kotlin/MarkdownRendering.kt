@@ -1222,7 +1222,9 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         when (event) {
             is Mark -> when {
                 event.name == "br" -> {
-                    if (!cell.lineEmpty || cell.boundary || cell.breaks > 0) cell.breaks++
+                    // In code a line break reads as a space, as a newline does.
+                    if (blockStack.any { it is Code }) appendLabel(" ")
+                    else if (!cell.lineEmpty || cell.boundary || cell.breaks > 0) cell.breaks++
                     blockStack.addLast(BlockFrame.CellBlock(lineBreak = true))
                     return true
                 }
@@ -1236,7 +1238,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                             if (number != null) list.counter = number + 1
                             cell.marker = if (number != null) "$number. " else "- "
                             cell.lineEmpty = true
-                            BlockFrame.CellBlock()
+                            BlockFrame.CellBlock(item = true)
                         }
                         else -> BlockFrame.CellBlock()
                     }
@@ -1250,6 +1252,8 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                 if (frame != null && (!event.isTagged || frame.lineBreak)) {
                     blockStack.removeLast()
                     if (!frame.lineBreak && !cell.lineEmpty) cell.boundary = true
+                    // The marker of an item that held no content is dropped.
+                    if (frame.item) cell.marker = null
                     return true
                 }
             }
@@ -1990,11 +1994,13 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
             heldCellEvents += current
             return
         }
+        // An empty text writes nothing: the hold goes on past it.
+        if (held != null && heldCellEvents.isNotEmpty() && current is Text && current.text.isEmpty()) return
         if (held != null && heldCellEvents.isNotEmpty()) {
             heldText = null
             val next = when (current) {
                 // Written before the pending `<br>` (see renderInTableCell).
-                is Text -> if (current.text.isBlank()) current.text.first() else '<'
+                is Text -> if (current.text.isBlank()) current.text.firstOrNull() else '<'
                 is Unmark -> current.leadingChar()
                 is Mark -> '<'
             }
@@ -2223,7 +2229,12 @@ private sealed interface BlockFrame {
     // A block inside a table cell, or a line break ([lineBreak]), written
     // inline (see renderInTableCell). [counter]: the next item number of an
     // `ol`, null for any other block.
-    class CellBlock(var counter: Int? = null, val lineBreak: Boolean = false) : BlockFrame
+    // [item]: an `li`, whose marker waits for its content.
+    class CellBlock(
+        var counter: Int? = null,
+        val lineBreak: Boolean = false,
+        val item: Boolean = false
+    ) : BlockFrame
 }
 
 // Mark names that introduce a block-level structure in Markdown output.
