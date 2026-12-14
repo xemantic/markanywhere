@@ -531,6 +531,55 @@ class HtmlWhitespaceNormalizationTest {
     }
 
     @Test
+    fun `should keep space around a kept inline element displayed as a block`() = runTest {
+        // given — issue #205: the Markdown renderer writes a kept `<time>` as a
+        // raw inline tag whatever CSS displayed it as, so the separator before
+        // it shows
+        val input = semanticEvents {
+            "p" {
+                +"Posted "
+                tag("time", AccessibilityAnnotations.DISPLAY to "block") { +"2 hrs" }
+                +" ago"
+            }
+        }
+
+        // when
+        val output = input.dropHtmlStructuralWhitespace()
+
+        // then
+        output sameAs semanticEvents {
+            "p" {
+                +"Posted "
+                tag("time") { +"2 hrs" }
+                +" ago"
+            }
+        }
+    }
+
+    @Test
+    fun `should drop space around a kept block element displayed as a block`() = runTest {
+        // given — a `<button>` is inline by the UA stylesheet, but the Markdown
+        // renderer writes it as a block-level tag, so the run touches a block
+        val input = semanticEvents {
+            "div" {
+                +"Posted "
+                tag("button", AccessibilityAnnotations.DISPLAY to "block") { +"Reply" }
+            }
+        }
+
+        // when
+        val output = input.dropHtmlStructuralWhitespace()
+
+        // then
+        output sameAs semanticEvents {
+            "div" {
+                +"Posted"
+                tag("button") { +"Reply" }
+            }
+        }
+    }
+
+    @Test
     fun `should keep space around a display contents wrapper`() = runTest {
         // given — a `display: contents` `<div>` lays out no box of its own, so
         // the whitespace touching it separates the inline content on either

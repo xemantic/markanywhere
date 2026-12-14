@@ -121,7 +121,7 @@ import kotlinx.coroutines.flow.flow
  * be half a word, `US` + `$5`), and nothing renders two of them flush against
  * each other on purpose — they would read as one. Unless the capture shows
  * both in the inline text flow (a recorded `inline`/`contents` display) and
- * neither is a link (`<a>` or `role=link`), though: such controls may be one
+ * neither is a link (`<a href>` or `role=link`), though: such controls may be one
  * word a page made a tap target per syllable
  * (`<span role=button>Hel</span><span role=button>lo</span>`, #141). Links
  * are always separated — a per-syllable `<a>` is split, the price of the
@@ -353,17 +353,16 @@ public fun Flow<SemanticEvent>.separateUnwrappedBlocks(): Flow<SemanticEvent> = 
             when (event) {
                 is Mark -> {
                     displays.open(event)
-                    stack.addLast(IMAGE_DESCRIPTION_FRAME)
                     imageRoleDepth++
                 }
                 is Unmark -> {
                     displays.close()
-                    stack.removeLastOrNull()
                     imageRoleDepth--
                 }
                 else -> {}
             }
-            out(event)
+            // The description's open elements are not on the stack.
+            out(event, stack.size + imageRoleDepth - 1)
             return@collect
         }
         when (event) {
@@ -373,6 +372,8 @@ public fun Flow<SemanticEvent>.separateUnwrappedBlocks(): Flow<SemanticEvent> = 
                 val display = displays.open(event)
                 val promotedBlockRole = blockRoles.open(event, display)
                 val boundary = event.blockBoundary(parentIsFlexGrid, display)
+                val holdsOnlyPhrasing = event.holdsOnlyPhrasing()
+                val isImageRole = event.isImageRole()
                 // The held paragraph ends at a block starting directly in its
                 // anchor, and cannot hold one starting deeper inside its run.
                 if (paragraphDepth >= 0) {
@@ -387,7 +388,7 @@ public fun Flow<SemanticEvent>.separateUnwrappedBlocks(): Flow<SemanticEvent> = 
                     // other control unless the capture shows it in the inline
                     // text flow — an unrecorded or UA-default display says
                     // nothing about that, so it keeps the separator.
-                    distinct = event.name == "a" || event.explicitRole() == "link" ||
+                    distinct = (event.name == "a" && event.isHyperlink()) || event.explicitRole() == "link" ||
                         !display.isCapturedInlineFlow()
                 ) else null
                 if (preserveDepth == 0) {
@@ -416,20 +417,20 @@ public fun Flow<SemanticEvent>.separateUnwrappedBlocks(): Flow<SemanticEvent> = 
                         allowsParagraph = (
                             if (event.name == "html" && parent?.isFrame == true) !parent.insidePhrasingHost
                             else parent?.allowsParagraph ?: true
-                            ) && event.mayHoldParagraph(display),
+                            ) && !holdsOnlyPhrasing && event.mayHoldParagraph(display),
                         // The frame element itself is no such element: it
                         // renders as a block-level tag around its document.
                         insidePhrasingHost = parent?.insidePhrasingHost == true ||
-                            (event.name !in FRAME_TAGS && event.holdsOnlyPhrasing()),
+                            (event.name !in FRAME_TAGS && holdsOnlyPhrasing),
                         isFrame = event.name in FRAME_TAGS,
                         openedAtToken = tokenCount
                     )
                 )
                 // An image is a content token; so is a generic element with the
                 // `img` role, which simplifyHtml turns into one (#169).
-                if (preserveDepth == 0 && (event.name == "img" || event.isImageRole())) {
+                if (preserveDepth == 0 && (event.name == "img" || isImageRole)) {
                     emitInlineToken(event, stack.size)
-                    if (event.isImageRole()) imageRoleDepth = 1
+                    if (isImageRole) imageRoleDepth = 1
                 } else {
                     heldMarks += HeldEvent(event, stack.size)
                 }
@@ -483,20 +484,6 @@ public fun Flow<SemanticEvent>.separateUnwrappedBlocks(): Flow<SemanticEvent> = 
 
 private val PARAGRAPH_MARK = SemanticEvent.Mark("p", isTagged = true)
 private val PARAGRAPH_UNMARK = SemanticEvent.Unmark("p", isTagged = true)
-
-// The frame of an element inside an `img` role's description: no box edge,
-// no paragraph.
-private val IMAGE_DESCRIPTION_FRAME = BlockBoundaryFrame(
-    boundary = BlockBoundary.INLINE,
-    opensPreserve = false,
-    isFlexGridContainer = false,
-    control = false,
-    rendersAsBlock = false,
-    allowsParagraph = false,
-    insidePhrasingHost = true,
-    isFrame = false,
-    openedAtToken = -1,
-)
 
 private class HeldEvent(val event: SemanticEvent, val depthAfter: Int)
 
@@ -586,20 +573,18 @@ private fun SemanticEvent.Mark.blockBoundary(
 }
 
 /**
- * Whether a paragraph may open directly inside this element, as far as the
- * element itself is concerned (its ancestors must allow one too).
+ * Whether a paragraph may open directly inside this element by its display,
+ * as far as the element itself is concerned (its ancestors must allow one
+ * too, and it must not [holdsOnlyPhrasing]).
  */
-private fun SemanticEvent.Mark.mayHoldParagraph(display: CapturedDisplay): Boolean = when {
-    holdsOnlyPhrasing() -> false
-    else -> when (display) {
-        // A block or a `contents` wrapper, which defers to its parent.
-        Unrecorded -> true
-        UaDefault -> !isInlineLevel(name) && !isNeverRenderedByUaDefault()
-        is Known -> when (display.value) {
-            "contents" -> true
-            "none" -> false
-            else -> !display.value.startsWith("inline")
-        }
+private fun SemanticEvent.Mark.mayHoldParagraph(display: CapturedDisplay): Boolean = when (display) {
+    // A block or a `contents` wrapper, which defers to its parent.
+    Unrecorded -> true
+    UaDefault -> !isInlineLevel(name) && !isNeverRenderedByUaDefault()
+    is Known -> when (display.value) {
+        "contents" -> true
+        "none" -> false
+        else -> !display.value.startsWith("inline")
     }
 }
 
@@ -618,7 +603,7 @@ private fun SemanticEvent.Mark.holdsOnlyPhrasing(): Boolean = when {
     // stays a raw tag around a block, which does not re-parse, whatever
     // display the page gave it (Bootstrap's `.d-block`). Only the generic
     // wrappers and custom elements are unwrapped.
-    isInlineByUaDefault() && name !in UNWRAPPED_INLINE_WRAPPERS && '-' !in name -> true
+    isKeptInlineElement() -> true
     else -> false
 }
 
@@ -632,9 +617,6 @@ private fun SemanticEvent.Mark.rendersAsBlock(promotedBlockRole: Boolean): Boole
 // Kept by [simplifyHtml] as block-level tags, though not in
 // [LINK_BLOCK_CONTENT_TAGS], which mirrors the Markdown renderer's block sets.
 private val DESCRIPTION_LIST_TAGS = setOf("dl", "dt", "dd")
-
-// The inline-by-UA elements [simplifyHtml] unwraps.
-private val UNWRAPPED_INLINE_WRAPPERS = setOf("span", "font", "tt")
 
 // Elements whose content is phrasing in Markdown (or in HTML): a heading, a
 // table cell, a label, … — a paragraph inside one is not expressible.

@@ -923,6 +923,15 @@ internal fun SemanticEvent.Mark.isGenericContainer(): Boolean =
     name in UNWRAPPED_TAGS || name.isCustomElementName()
 
 /**
+ * Whether this is an inline element [simplifyHtml] keeps as a tag of its own
+ * (`strong`, `abbr`, `time`, …) — inline by the UA stylesheet and no generic
+ * wrapper, which it unwraps — so it stays inline content whatever display the
+ * page gave it (Bootstrap's `.d-block`).
+ */
+internal fun SemanticEvent.Mark.isKeptInlineElement(): Boolean =
+    isInlineLevel(name) && !isGenericContainer()
+
+/**
  * Whether this is a generic element with the `img` role, which [simplifyHtml]
  * turns into an image named after it, dropping its children.
  */

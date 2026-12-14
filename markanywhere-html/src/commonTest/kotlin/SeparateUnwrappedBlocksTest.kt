@@ -675,6 +675,24 @@ class SeparateUnwrappedBlocksTest {
     }
 
     @Test
+    fun `should not separate adjacent placeholder anchors each holding part of a word`() = runTest {
+        // given — issue #205: an `<a>` without `href` is no link (simplifyHtml
+        // unwraps it), so two of them are not distinct things to follow
+        val input = semanticEvents(tagged = true) {
+            "p" {
+                "a" { +"Hel" }
+                "a" { +"lo" }
+            }
+        }
+
+        // when
+        val output = input.separateUnwrappedBlocks()
+
+        // then
+        output sameAs input
+    }
+
+    @Test
     fun `should separate adjacent uncaptured controls whose display is not known`() = runTest {
         // given — without a capture nothing says the controls sit flush in the
         // text flow, so they stay apart (a web component tab strip)

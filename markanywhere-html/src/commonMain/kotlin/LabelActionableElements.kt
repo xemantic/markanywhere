@@ -265,10 +265,12 @@ internal fun Mark.isControl(refMode: RefMode): Boolean {
  * Whether this element *says* it is a control — a link, button or `<summary>`,
  * or an interactive [INTERACTIVE_NAME_FROM_CONTENT_ROLES] role — as opposed to
  * one the capture merely found actionable ([isControl] also counts a bare
- * ref-bearing generic, which may be a fragment of a word: `US` + `$5`).
+ * ref-bearing generic, which may be a fragment of a word: `US` + `$5`). An
+ * `<a>` without `href` is a placeholder, which says nothing by its tag.
  */
 internal fun Mark.isDeclaredControl(): Boolean =
-    name in ACTIONABLE_TAGS || (mayHoldItsName() && explicitRole() in INTERACTIVE_NAME_FROM_CONTENT_ROLES)
+    (name in ACTIONABLE_TAGS && (name != "a" || isHyperlink())) ||
+        (mayHoldItsName() && explicitRole() in INTERACTIVE_NAME_FROM_CONTENT_ROLES)
 
 private fun Mark.mayHoldItsName(): Boolean =
     name !in HTML_VOID_ELEMENTS && name !in NOT_CONTENT_NAMED_TAGS && !isEditable()
