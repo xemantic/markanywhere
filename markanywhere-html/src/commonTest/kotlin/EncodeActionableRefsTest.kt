@@ -831,20 +831,13 @@ class EncodeActionableRefsTest {
     }
 
     @Test
-    fun `should put a table row's ref before content that cannot hold a span`() = runTest {
-        // given - issue #200: a span inside inline code would be code text, and
-        // one inside a nested table would sit before its rows, rendering after
-        // them as a new row
+    fun `should put a table row's ref before its inline code`() = runTest {
+        // given - issue #200: a span inside Markdown inline code would be
+        // code text
         val input = semanticEvents {
             "table" {
                 "tr"(AccessibilityAnnotations.REF to "4") {
                     "code" { +"id-1" }
-                }
-                "tr"(AccessibilityAnnotations.REF to "5") {
-                    "table" { "tr" { "td" { +"A" } } }
-                }
-                "tr"(AccessibilityAnnotations.REF to "6") {
-                    "ul" { "li" { +"B" } }
                 }
             }
         }
@@ -858,50 +851,47 @@ class EncodeActionableRefsTest {
                 "tr" {
                     tag("span", "ref" to "4") { }
                     "code" { +"id-1" }
-                }
-                "tr" {
-                    tag("span", "ref" to "5") { }
-                    "table" { "tr" { "td" { +"A" } } }
-                }
-                "tr" {
-                    tag("span", "ref" to "6") { }
-                    "ul" { "li" { +"B" } }
                 }
             }
         }
     }
 
     @Test
-    fun `should put a table row's ref before a form control that cannot hold a span`() = runTest {
-        // given - issue #200: a span inside a `textarea` would be part of its
-        // value, and a `select` holds only its options
+    fun `should put a table row's ref inside a block-level first child`() = runTest {
+        // given - issue #200: a span before a block such as a `textarea` would
+        // be written right below the table and re-parse as a row of it
         val input = semanticEvents {
             "table" {
-                "tr"(AccessibilityAnnotations.REF to "4") {
-                    tag("textarea") { +"note" }
-                }
-                "tr"(AccessibilityAnnotations.REF to "5") {
-                    tag("select") { tag("option") { +"A" } }
+                "tbody" {
+                    "tr" { "td" { +"h" } }
+                    "tr"(AccessibilityAnnotations.REF to "5") {
+                        tag("textarea") { +"note" }
+                    }
+                    "tr" { "td" { +"z" } }
                 }
             }
         }
 
         // when
         val output = input.encodeActionableRefs()
+        val markdown = output.renderMarkdown()
 
         // then
         output sameAs semanticEvents {
             "table" {
-                "tr" {
-                    tag("span", "ref" to "4") { }
-                    tag("textarea") { +"note" }
-                }
-                "tr" {
-                    tag("span", "ref" to "5") { }
-                    tag("select") { tag("option") { +"A" } }
+                "tbody" {
+                    "tr" { "td" { +"h" } }
+                    "tr" {
+                        tag("textarea") {
+                            tag("span", "ref" to "5") { }
+                            +"note"
+                        }
+                    }
+                    "tr" { "td" { +"z" } }
                 }
             }
         }
+        assert(flowOf(markdown).parse().renderMarkdown() == markdown)
     }
 
     @Test

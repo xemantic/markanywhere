@@ -1106,7 +1106,7 @@ private const val REDACTED_ATTRIBUTE = "redacted"
 // Embedded content elements and the attributes naming what they embed. The
 // dimensions (`width`/`height`) are presentational and dropped; `title` /
 // `aria-label` arrive via preserveAttrs' ARIA keep-set.
-internal val EMBEDDED_CONTENT_ATTRS: Map<String, Array<String>> = mapOf(
+private val EMBEDDED_CONTENT_ATTRS: Map<String, Array<String>> = mapOf(
     // no `srcdoc`: a srcdoc frame is same-origin by definition, so a capture
     // already nests the document it describes inside the `iframe` and it is
     // rendered in place — the attribute would repeat the whole document as an

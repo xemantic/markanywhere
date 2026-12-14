@@ -20,7 +20,6 @@ import com.xemantic.markanywhere.SemanticEvent
 import com.xemantic.markanywhere.SemanticEvent.Mark
 import com.xemantic.markanywhere.SemanticEvent.Unmark
 import com.xemantic.markanywhere.dump.AccessibilityAnnotations
-import com.xemantic.markanywhere.html.spec.HTML_RAW_TEXT_ELEMENTS
 import com.xemantic.markanywhere.html.spec.HTML_VOID_ELEMENTS
 import com.xemantic.markanywhere.html.ActionableRef.ATTRIBUTE
 import com.xemantic.markanywhere.html.ActionableRef.SCHEME
@@ -328,8 +327,8 @@ private fun Flow<SemanticEvent>.moveRefsOffAttributelessBlocks(): Flow<SemanticE
  * row's own content starts: inside its first cell, apart from anything the
  * cell carries itself (the cell's ref and state describe another control), or
  * at the start of whatever else comes first (a link directly in the row),
- * before it when that cannot hold it (text, or a mark a raw span inside would
- * break — [ROW_SPAN_BEFORE]: a void element, verbatim text, a nested table).
+ * before it when that cannot hold it (text, a void element, Markdown inline
+ * code — see [takesRowSpanBefore]).
  * A row with no content at all hands it on to the first cell of a later row
  * of the same table — a cell made for it would set the column count of a
  * table it comes first in — or, when none follows, puts it right after that
@@ -387,7 +386,7 @@ private fun Flow<SemanticEvent>.moveRowRefs(): Flow<SemanticEvent> = flow {
                     it.closedEmpty && it.ownerLevel >= 0 && it.ownerLevel == tableLevel()
                 } else emptyList()
                 // a mark that cannot hold the span: it goes before it
-                val inside = event.name !in ROW_SPAN_BEFORE
+                val inside = !event.takesRowSpanBefore()
                 if (!inside) emitSpans(direct)
                 if (event.isRefRow()) {
                     val (moved, kept) = event.attributes.entries.partition { it.key.isMovedToRefSpan() }
@@ -419,19 +418,14 @@ private fun Flow<SemanticEvent>.moveRowRefs(): Flow<SemanticEvent> = flow {
 
 private val TABLE_CELLS = setOf("td", "th")
 
-// Elements whose text content is kept as written — the Markdown renderer's
-// verbatim raw tags less the raw text elements.
-private val VERBATIM_TEXT_TAGS = setOf("pre", "code", "textarea", "listing", "xmp", "plaintext")
-
-// Marks a row's ref span goes before rather than into: a void element holds
-// nothing; in verbatim or raw text (code, a `textarea`'s value, `math`) it would
-// be text; embedded content and a `select` keep no such child; and inside a
-// nested table or list it would sit before the rows or items, rendering after
-// them as a row of its own.
-private val ROW_SPAN_BEFORE: Set<String> = HTML_VOID_ELEMENTS + HTML_RAW_TEXT_ELEMENTS +
-        VERBATIM_TEXT_TAGS + EMBEDDED_CONTENT_ATTRS.keys + FRAME_TAGS +
-        setOf("math", "select", "optgroup", "option", "datalist") +
-        setOf("table", "tbody", "thead", "tfoot", "tr", "ul", "ol")
+// Whether a row's ref span goes before this first child of the row rather
+// than into it: a void element holds nothing, and inside Markdown inline code
+// the span would be code text. Any other first child, a block-level one
+// included, takes the span inside, the one placement whose render re-parses
+// unchanged (a span before a `textarea` or a nested table is written right
+// below the table and re-parses as a row of it).
+private fun Mark.takesRowSpanBefore(): Boolean =
+    name in HTML_VOID_ELEMENTS || (!isTagged && name == "code")
 
 // An untagged table row carrying a ref, which [moveRowRefs] moves onto a span.
 private fun Mark.isRefRow(): Boolean = !isTagged && name == "tr" && carriesRef()
