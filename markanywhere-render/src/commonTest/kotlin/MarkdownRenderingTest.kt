@@ -201,6 +201,38 @@ class MarkdownRenderingTest {
     }
 
     @Test
+    fun `should escape a hash run ending heading text`() = runTest {
+        // given — a `#` run after a space at the end of an ATX heading is its
+        // closing sequence, so heading text ending in one must escape it
+        val flow = semanticEvents {
+            "h3" { +"foo ###" }
+            "h3" { +"foo #  " }
+            "h3" { +"#" }
+            "h3" { +"foo "; +"##" }
+            "h3" { +"C#" }
+            "h3" { +"a # b" }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """
+            ### foo \###
+
+            ### foo \#
+
+            ### \#
+
+            ### foo \##
+
+            ### C#
+
+            ### a # b
+        """.trimIndent()
+    }
+
+    @Test
     fun `should render heading with inline formatting`() = runTest {
         // given — headings carry inline content too (code, links, emphasis),
         // not just plain text; the `#` prefix precedes the rendered inline run.
@@ -1802,11 +1834,10 @@ class MarkdownRenderingTest {
     }
 
     @Test
-    fun `should render list item with two paragraphs as indented continuation`() = runTest {
-        // given — a list item with two `p` children. Lists are always rendered
-        // loose (see CLAUDE.md), but the second paragraph is emitted as an
-        // indented continuation line under the marker rather than a separate
-        // blank-line-separated block — locking the current streaming behavior.
+    fun `should render list item with two paragraphs as indented blocks`() = runTest {
+        // given — a list item with two `p` children: the second one is a
+        // block of its own, so it needs a blank line before it, or it
+        // re-parses as a continuation line of the first (issue #209)
         val flow = semanticEvents {
             "ul" {
                 "li" {
@@ -1822,7 +1853,65 @@ class MarkdownRenderingTest {
         // then
         markdown sameAs """
             - First para
+
               Second para
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should separate a paragraph after a nested list in a list item`() = runTest {
+        // given — at the item's indent, a line right after the nested item
+        // would be a lazy continuation of the nested item's paragraph
+        val flow = semanticEvents {
+            "ul" {
+                "li" {
+                    "p" { +"x" }
+                    "ul" {
+                        "li" { "p" { +"y" } }
+                    }
+                    "p" { +"z" }
+                }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """
+            - x
+              - y
+
+              z
+        """.trimIndent()
+    }
+
+    @Test
+    fun `should render an empty blockquote as a bare marker`() = runTest {
+        // given
+        val flow = semanticEvents {
+            "blockquote" {}
+            "p" { +"b" }
+            "ul" {
+                "li" {
+                    "blockquote" {}
+                    "p" { +"c" }
+                }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """
+            >
+
+            b
+
+            - >
+
+              c
         """.trimIndent()
     }
 

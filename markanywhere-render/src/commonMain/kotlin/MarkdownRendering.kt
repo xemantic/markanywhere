@@ -528,7 +528,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     // any other at a block start ([blockStart]). Never in a blockquote, where
     // the parser detects no HTML block.
     fun opensBlock(type6: Boolean, blockStart: Boolean): Boolean =
-        (type6 || blockStart) && blockStack.none { it == Blockquote }
+        (type6 || blockStart) && blockStack.none { it is Blockquote }
 
     // A list item's first content is still to be written: its marker is pending.
     fun atItemFirstLine(): Boolean =
@@ -625,6 +625,28 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
     fun takeLabel(link: BlockFrame.Link): String {
         escapeOpenBrackets(link)
         return labelBuffers.removeLast().toString()
+    }
+
+    // A `#` run ending an ATX heading's text after a space or tab (or as all
+    // of it) re-parses as the heading's closing sequence (GFM §4.2), so its
+    // first `#` is escaped (`### foo \###`). Trailing spaces are dropped at
+    // the line end, so they do not hide the run. Only when the text ends the
+    // heading as far as [next] tells: the run going on in the next event
+    // (`#`), a line end, or nothing known; a backslash is harmless anywhere
+    // else, `#` being ASCII punctuation. [escaped] is [text] as escaped
+    // otherwise, which leaves the run and the spaces after it as they are.
+    fun escapeClosingSequence(text: String, escaped: String, next: Char?, context: Int): String {
+        if (next != null && next != '#' && !next.isWhitespace()) return escaped
+        if (context == TEXT_VERBATIM || inLabel() || blockStack.any { it is TableCell } || !onHeadingLine()) return escaped
+        val runEnd = text.trimEnd(' ', '\t').length
+        var runStart = runEnd
+        while (runStart > 0 && text[runStart - 1] == '#') runStart--
+        if (runStart == runEnd) return escaped
+        val before = if (runStart == 0) prevWrittenChar() else text[runStart - 1]
+        if (before != ' ' && before != '\t') return escaped
+        val at = escaped.length - (text.length - runStart)
+        val escape = if (context == TEXT_RAW_OR_MARKDOWN) "&#35;" else "\\#"
+        return escaped.substring(0, at) + escape + escaped.substring(at + 1)
     }
 
     // Escapes [text] written here, given [next], the char written right after
@@ -941,7 +963,7 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                 (rawPart.lastOrNull()?.isFlankWhitespace() == true)
             val context = if (needsContext) textContext() else TEXT_MARKDOWN
             val partNext = if (i == rawParts.lastIndex) next else '\n'
-            val part = escapeInlineText(rawPart, partNext, context)
+            val part = escapeClosingSequence(rawPart, escapeInlineText(rawPart, partNext, context), partNext, context)
             if (part.isNotEmpty()) {
                 // Split off the line's trailing ASCII spaces and defer them
                 // (see flushPendingSpaces / pendingSpaces): they are emitted
@@ -1445,9 +1467,15 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                     } else {
                         // A paragraph after the item's own text on the
                         // marker line starts on a line of its own — as an
-                        // indented continuation, the same shape a second `p`
-                        // in an item takes (see the two-paragraph item test).
-                        if (parent is ListItem && !atLineStart && !inLabel()) ensureLineStart()
+                        // indented continuation (see the list item text
+                        // test). After a block the item holds (its first
+                        // paragraph, a nested list) it is a block of its own:
+                        // without a blank line it re-parses as a continuation
+                        // line of the paragraph before it.
+                        if (parent is ListItem && !inLabel()) {
+                            if (!atLineStart) ensureLineStart()
+                            else if (parent.pendingMarker == null) pendingBlockSeparator = true
+                        }
                         // Loose inline text still open on the current line is a
                         // block of its own (`A<p>B</p>` is two blocks in HTML), so
                         // the paragraph needs a blank line, not the bare newline
@@ -1471,8 +1499,9 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                 }
 
                 "blockquote" -> {
+                    (blockStack.lastOrNull() as? ListItem)?.firstChild = false
                     ensureBlankLine()
-                    blockStack.addLast(Blockquote)
+                    blockStack.addLast(BlockFrame.Blockquote(writtenAtOpen = written))
                 }
 
                 "ul" -> {
@@ -1676,7 +1705,15 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
                         }
                     }
 
-                    "blockquote" -> endBlock()
+                    "blockquote" -> {
+                        // An empty blockquote is a bare marker, which the
+                        // parser reads back as one.
+                        if ((frame as? Blockquote)?.writtenAtOpen == written && !inLabel()) {
+                            out(buildPrefix(consumeMarker = true) + ">")
+                            atLineStart = false
+                        }
+                        endBlock()
+                    }
 
                     "ul", "ol" -> closeList()
 
@@ -1849,6 +1886,9 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         // starts a line (see escapeLeadingBlockMarker).
         return last in LOOKAHEAD_CHARS || '<' in event.text || '&' in event.text ||
             endsInMarkerLine(event.text) ||
+            // A `#` run ending heading text, by what follows it (see
+            // escapeClosingSequence).
+            (event.text.trimEnd(' ', '\t').endsWith('#') && onHeadingLine()) ||
             (last.isFlankWhitespace() && enclosingSpanDelimiter() != null)
     }
 
@@ -2016,7 +2056,8 @@ private sealed interface BlockFrame {
     }
     data object Heading : BlockFrame
     class Paragraph(val suppressClose: Boolean = false) : BlockFrame
-    data object Blockquote : BlockFrame
+    // [writtenAtOpen] tells an empty blockquote at its close.
+    class Blockquote(val writtenAtOpen: Int) : BlockFrame
     class List(
         val ordered: Boolean,
         var counter: Int = 1,

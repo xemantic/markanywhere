@@ -1515,6 +1515,27 @@ class MarkanywhereParserTest {
     }
 
     @Test
+    fun `should keep a backslash ending a table cell as literal text`() = runTest {
+        // given — the `\` escapes nothing, the cell has no hard break
+        val textFlow = "| a ~~\\ | b\\ |\n| - | - |\n".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "table" {
+                "thead" {
+                    "tr" {
+                        "th" { +"a ~~\\" }
+                        "th" { +"b\\" }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `should parse table`() = runTest {
         // given
         
