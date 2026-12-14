@@ -17,17 +17,12 @@
 package com.xemantic.markanywhere.browse
 
 import dev.kdriver.cdp.domain.DOMSnapshot
-import dev.kdriver.cdp.domain.css
 import dev.kdriver.cdp.domain.dom
 import dev.kdriver.core.tab.Tab
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration
 
 /**
  * The snapshot [captureSnapshot] takes once Blink has laid out the content it
@@ -43,26 +38,42 @@ import kotlin.time.Duration
  * on its own some time after load (verified live, ~0.6–1.5 s), so whether a
  * capture met the skipped state depended on its timing.
  *
- * Asking Blink for the computed style of one element of the content
- * (`CSS.getComputedStyleForNode`) has it lay out that whole skipped subtree
- * for the next snapshot (verified live), which then carries Blink's own
- * layout verdict: a `display:none` part, an `<svg>`'s `<title>`, or a nested
- * author `content-visibility: hidden` inside still lays out nothing. Forcing a
- * node lays out the skipped ancestors too, so only content whose root the
- * snapshot shows laid out is forced, never what an author
- * `content-visibility: hidden` around it skips; a closed `<details>` nested in
- * another one is laid out only then, so the snapshot is retaken in rounds
- * until nothing more is forced — only on a page holding such content, the
- * common one costs the single snapshot it always took.
+ * Asking Blink for the box model of one element of the content
+ * (`DOM.getBoxModel`) has it lay out that whole skipped subtree for the next
+ * snapshot (verified live, with the same verdicts as a computed-style read at
+ * a fraction of its cost, issue #192), which then carries Blink's own layout
+ * verdict: a `display:none` part, an `<svg>`'s `<title>`, or a nested author
+ * `content-visibility: hidden` inside still lays out nothing. Forcing a node
+ * lays out the skipped ancestors too, so only content whose root the snapshot
+ * shows laid out (or, `display:contents`, laying out its descendants) is
+ * forced, never what an author `content-visibility: hidden` around it skips;
+ * a closed `<details>` nested in another one is laid out only then, so the
+ * snapshot is retaken in rounds until nothing more is forced — only on a page
+ * holding such content, the common one costs the single snapshot it always
+ * took.
  *
  * Side effect: the forced layout stays on the page, as Blink would have laid
  * the content out itself shortly; nothing is painted or revealed by it.
  * Blink keeps the content out of the accessibility tree, so controls inside
- * it get no ref. A failure leaves the content captured as the snapshot finds
- * it.
+ * it get no ref. A failure — of the forcing or of a retaken snapshot (a
+ * navigation, a detached frame) — leaves the content captured as the last
+ * snapshot taken finds it.
  */
 internal suspend fun Tab.layOutFindableContent(
     captureSnapshot: suspend () -> DOMSnapshot.CaptureSnapshotReturn
+): DOMSnapshot.CaptureSnapshotReturn = layOutFindableContent(
+    captureSnapshot = captureSnapshot,
+    forceLayout = { backendNodeIds -> forceLayout(backendNodeIds) },
+)
+
+/**
+ * The rounds of [Tab.layOutFindableContent], separated from CDP so they can
+ * be exercised without a browser: [forceLayout] reports whether it laid out
+ * anything, the snapshot is retaken only then.
+ */
+internal suspend fun layOutFindableContent(
+    captureSnapshot: suspend () -> DOMSnapshot.CaptureSnapshotReturn,
+    forceLayout: suspend (backendNodeIds: List<Int>) -> Boolean,
 ): DOMSnapshot.CaptureSnapshotReturn {
     var snapshot = captureSnapshot()
     val forced = mutableSetOf<Int>()
@@ -70,9 +81,15 @@ internal suspend fun Tab.layOutFindableContent(
         val content = snapshot.documents.indices.flatMap {
             SnapshotDom(snapshot, it).findableContentOutsideLayout(forced)
         }
-        if (content.isEmpty() || !forceStyles(content)) return snapshot
+        if (content.isEmpty() || !forceLayout(content)) return snapshot
         forced += content
-        snapshot = captureSnapshot()
+        snapshot = try {
+            captureSnapshot()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return snapshot
+        }
     }
     return snapshot
 }
@@ -81,69 +98,52 @@ internal suspend fun Tab.layOutFindableContent(
 private const val MAX_LAYOUT_ROUNDS = 4
 
 /**
- * Asks Blink for the computed style of each of the elements with these
- * [backendNodeIds], `true` when it could ask at all.
+ * Has Blink lay out each of the elements with these [backendNodeIds] (see
+ * [forceLayout] with the protocol spelled out). Each call is bounded by
+ * kdriver's command timeout.
  */
-private suspend fun Tab.forceStyles(backendNodeIds: List<Int>): Boolean = forceStyles(
+private suspend fun Tab.forceLayout(backendNodeIds: List<Int>): Boolean = forceLayout(
     backendNodeIds = backendNodeIds,
     // a node id exists only below a document the DOM agent handed out
     prepareDom = { dom.getDocument(depth = 0) },
     pushNodes = { ids -> dom.pushNodesByBackendIdsToFrontend(ids).nodeIds },
-    enableCss = { css.enable() },
-    disableCss = { css.disable() },
-    forceStyle = { nodeId -> forceStyle(nodeId) },
+    layOut = { nodeId -> dom.getBoxModel(nodeId = nodeId) },
 )
 
 /**
- * The protocol of [Tab.forceStyles], separated from CDP so it can be exercised
- * without a browser: [prepareDom], one batched [pushNodes], then [enableCss]
- * bounded by [cssEnableTimeout] (see [CSS_ENABLE_TIMEOUT]), [forceStyle] for
- * each node still in the page concurrently, and [disableCss] at the end
- * whatever happened. `false` on a timeout or any failure: the findable content
- * is then captured as the snapshot finds it, laying out nothing, so nothing
- * hidden is revealed.
+ * The protocol of [Tab.forceLayout], separated from CDP so it can be exercised
+ * without a browser: [prepareDom], one batched [pushNodes], then [layOut] for
+ * each node still in the page concurrently, a failure of one ignored — Blink
+ * lays out a node that has no box (`display:none`) before it reports there is
+ * no box model to return. `true` when a node was laid out, `false` when none
+ * is in the page any more or on any other failure: the findable content is
+ * then captured as the snapshot finds it, without retaking a snapshot that
+ * cannot have changed.
  */
-internal suspend fun forceStyles(
+internal suspend fun forceLayout(
     backendNodeIds: List<Int>,
     prepareDom: suspend () -> Unit,
     pushNodes: suspend (backendNodeIds: List<Int>) -> List<Int>,
-    enableCss: suspend () -> Unit,
-    disableCss: suspend () -> Unit,
-    forceStyle: suspend (nodeId: Int) -> Unit,
-    cssEnableTimeout: Duration = CSS_ENABLE_TIMEOUT,
+    layOut: suspend (nodeId: Int) -> Unit,
 ): Boolean = try {
     prepareDom()
-    val nodeIds = pushNodes(backendNodeIds)
-    try {
-        withTimeoutOrNull(cssEnableTimeout) { enableCss() } != null &&
-            coroutineScope {
-                nodeIds
-                    .filter { it != 0 } // 0: no such node any more
-                    .map { nodeId -> async { forceStyle(nodeId) } }
-                    .awaitAll()
-                true
-            }
-    } finally {
-        withContext(NonCancellable) {
-            try {
-                disableCss()
-            } catch (_: Exception) {
-                // an agent left enabled costs only its events; the capture stands
-            }
-        }
+    val nodeIds = pushNodes(backendNodeIds).filter { it != 0 } // 0: no such node any more
+    coroutineScope {
+        nodeIds.map { nodeId -> async { layOutIgnoringFailure(nodeId, layOut) } }.awaitAll()
     }
+    nodeIds.isNotEmpty()
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
     false
 }
 
-private suspend fun Tab.forceStyle(nodeId: Int) {
+private suspend fun layOutIgnoringFailure(nodeId: Int, layOut: suspend (nodeId: Int) -> Unit) {
     try {
-        css.getComputedStyleForNode(nodeId)
+        layOut(nodeId)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        // gone since the snapshot: captured as the snapshot finds it
+        // no box, or gone since the snapshot: captured as the snapshot finds it
     }
 }
