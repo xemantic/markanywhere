@@ -991,6 +991,52 @@ class InlineSpanNestingTest {
     }
 
     @Test
+    fun `should keep a backslash ending the input after a bracketed text outside the brackets`() = runTest {
+        // given
+        val textFlow = "a [foo]\\".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"a [foo]\\" }
+        }
+    }
+
+    @Test
+    fun `should keep a backslash ending the input after a shortcut reference link outside the link`() = runTest {
+        // given
+        val textFlow = "[foo]: /u\n\na [foo]\\".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                +"a "
+                "a"("href" to "/u") { +"foo" }
+                +"\\"
+            }
+        }
+    }
+
+    @Test
+    fun `should keep a backslash ending the input after a bracketed text on a continuation line outside the brackets`() = runTest {
+        // given
+        val textFlow = "a\nb [foo]\\".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"a\nb [foo]\\" }
+        }
+    }
+
+    @Test
     fun `should keep a tilde pair and an asterisk before a backslash escaping nothing literal`() = runTest {
         // given
         val textFlow = "a ~~*\\x".chunkedRandomly().asFlow()

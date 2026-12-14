@@ -2938,6 +2938,21 @@ private class ParserState(
     }
 
     /**
+     * Resolve a `\` left pending in [escaped] where the input ends a paragraph:
+     * it escapes nothing, so it is literal text. Inside a link or image still
+     * in flight (a `]` awaiting the next char, a reference label) it would land
+     * in the label capture, so it is deferred to [flushPendingTrailingBackslash]
+     * — after [flushInline] resolves the label — as a `\` before a line end is.
+     */
+    private suspend fun SemanticEventScope.settleEscapeAtEndOfInput() {
+        if (!escaped) return
+        if (inLink || inImage) {
+            escaped = false
+            paragraphTrailingBackslash = true
+        } else emitPendingEscapeAsLiteral()
+    }
+
+    /**
      * Continue or end a paragraph at line boundaries. The previous line's content is
      * already emitted; we now buffer the next line and decide on `\n` whether to:
      *   - end the paragraph (blank line or block-start line), or
@@ -7719,7 +7734,7 @@ private class ParserState(
                     replaceMode(Start)
                 }
                 Paragraph -> {
-                    if (escaped) emitPendingEscapeAsLiteral()
+                    settleEscapeAtEndOfInput()
                     flushInline()
                     flushPendingTrailingBackslash()
                     unmark("p")
@@ -7741,7 +7756,7 @@ private class ParserState(
                         }
                         emitParagraphLineBreak()
                         processInlineContent(line.trimEnd(' '))
-                        if (escaped) emitPendingEscapeAsLiteral()
+                        settleEscapeAtEndOfInput()
                         flushInline()
                     }
                     flushPendingTrailingBackslash()
