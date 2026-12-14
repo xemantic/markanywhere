@@ -381,9 +381,78 @@ class BlockShapeRoundTripTest {
     }
 
     @Test
-    fun `should keep a textarea inside a blockquote on lines of its own`() = runTest {
-        // given - the parser drops a textarea tag and the rest of its line
-        // mid-line, so it must not be written inline
+    fun `should fold content directly in a body row into an empty next cell`() = runTest {
+        assertFixpoint(
+            semanticEvents {
+                "table" {
+                    "tr" {
+                        "th" { +"A" }
+                        "th" { +"B" }
+                    }
+                    "tr" {
+                        +"Inbox"
+                        "td" { }
+                        "td" { +"b" }
+                    }
+                }
+            },
+            """
+                | A | B |
+                | --- | --- |
+                | Inbox | b |
+            """.trimIndent()
+        )
+    }
+
+    @Test
+    fun `should fold content ending a body row into an empty previous cell`() = runTest {
+        assertFixpoint(
+            semanticEvents {
+                "table" {
+                    "tr" {
+                        "th" { +"A" }
+                        "th" { +"B" }
+                    }
+                    "tr" {
+                        "td" { +"a" }
+                        "td" { }
+                        +"end"
+                    }
+                }
+            },
+            """
+                | A | B |
+                | --- | --- |
+                | a | end |
+            """.trimIndent()
+        )
+    }
+
+    @Test
+    fun `should fold an empty implicit cell into the next cell`() = runTest {
+        assertFixpoint(
+            semanticEvents {
+                "table" {
+                    "tr" { "th" { +"A" } }
+                    "tr" {
+                        "br" { }
+                        "td" { +"1" }
+                    }
+                }
+            },
+            """
+                | A |
+                | --- |
+                | 1 |
+            """.trimIndent()
+        )
+    }
+
+    @Test
+    fun `DIVERGENCE - should drop the tags of a textarea inside a blockquote and leave its closing tag as literal text`() = runTest {
+        // given - written block-level, as outside a blockquote: the parser
+        // detects no HTML block there and drops the opening tag mid-line, so
+        // the lines survive as text but the textarea does not
         val events = semanticEvents { "blockquote" { tag("textarea") { +"line1\nline2" } } }
 
         // when
@@ -392,7 +461,21 @@ class BlockShapeRoundTripTest {
         val reRenderedAgain = flowOf(reRendered).parse().renderMarkdown()
 
         // then
-        assert("line1" in reRenderedAgain && "line2" in reRenderedAgain)
+        reRendered.divergenceFrom(markdown) sameAs """
+            --- expected
+            +++ actual
+            @@
+            ->
+            -> <textarea>
+            ->
+             > line1
+             > line2
+             >
+            -> </textarea>
+            \ No newline at end of file
+            +> \</textarea>
+            \ No newline at end of file
+        """.trimIndent()
         reRenderedAgain sameAs reRendered
     }
 

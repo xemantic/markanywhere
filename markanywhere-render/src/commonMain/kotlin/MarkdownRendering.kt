@@ -1246,10 +1246,13 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
             val i = cells.indexOfFirst { it.implicit }
             if (i < 0 || cells.size == 1) break
             val loose = cells.removeAt(i)
+            // Joined by a space only between two non-empty sides: the parser
+            // trims a cell, so a space beside an empty side would not survive.
+            fun join(a: String, b: String) = listOf(a, b).filter { it.isNotEmpty() }.joinToString(" ")
             if (i < cells.size) {
-                cells[i] = cells[i].copy(content = loose.content + " " + cells[i].content)
+                cells[i] = cells[i].copy(content = join(loose.content, cells[i].content))
             } else {
-                cells[i - 1] = cells[i - 1].copy(content = cells[i - 1].content + " " + loose.content)
+                cells[i - 1] = cells[i - 1].copy(content = join(cells[i - 1].content, loose.content))
             }
             width -= loose.colspan
         }
