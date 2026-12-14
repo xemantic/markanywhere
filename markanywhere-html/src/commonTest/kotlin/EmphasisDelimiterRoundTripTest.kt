@@ -1195,7 +1195,7 @@ class EmphasisDelimiterRoundTripTest {
     }
 
     @Test
-    fun `should close emphasis written as a raw tag before a link spilled around a block`() = runTest {
+    fun `DIVERGENCE - should close emphasis written as a raw tag before a link spilled around a block`() = runTest {
         // given
         val events = semanticEvents { "p" { +"x"; "strong" { "a"("href" to "u") { "h2" { +"t" } } } } }
         // when
@@ -1214,6 +1214,21 @@ class EmphasisDelimiterRoundTripTest {
         // then
         markdown sameAs "<x-card>\n\nx<em>:a b</em>\n\n</x-card>"
         assertMarkdownFixpoint(markdown)
+    }
+
+    // In a list item the parser never sub-parses an HTML block, so past its
+    // first blank line the block's text is still raw, and a line break inside
+    // emphasis written as a raw tag stays a line break — the `inItem` half of
+    // `inType7HtmlBlock`, which `textContext`'s verbatim rule currently
+    // duplicates (#221). Pins the rendered shape only: its re-parse is lossy.
+    @Test
+    fun `should keep a soft break inside emphasis written as a raw tag in a type-7 html block in a list item`() = runTest {
+        // given
+        val events = semanticEvents { "ul" { "li" { tag("x-card") { +"\n"; "p" { +"x"; "em" { +":a\nb" } } } } } }
+        // when
+        val markdown = events.renderMarkdown()
+        // then
+        markdown sameAs "- <x-card>\n\n  x<em>:a\n  b</em>\n\n  </x-card>"
     }
 
     @Test

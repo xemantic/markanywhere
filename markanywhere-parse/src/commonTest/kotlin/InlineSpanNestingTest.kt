@@ -17,12 +17,15 @@
 package com.xemantic.markanywhere.parse
 
 import com.xemantic.kotlin.test.assert
+import com.xemantic.kotlin.test.sameAs
 import com.xemantic.kotlin.test.text.chunkedRandomly
 import com.xemantic.markanywhere.SemanticEvent
 import com.xemantic.markanywhere.flow.mergeAdjacentText
 import com.xemantic.markanywhere.flow.semanticEvents
+import com.xemantic.markanywhere.render.renderMarkdown
 import com.xemantic.markanywhere.test.sameAs
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -1670,6 +1673,298 @@ class InlineSpanNestingTest {
                 +"] d_"
             }
         }
+    }
+
+    // --- #221: deferred outer closes at the label end and through other spans ---
+
+    @Test
+    fun `should close an outer em with an asterisk after a tilde pair right before the closing bracket of brackets that are not a link`() = runTest {
+        // given
+        val textFlow = "*a [b~~*]".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "em" { +"a [b~~" }
+                +"]"
+            }
+        }
+        assertRenderFixpoint("*a [b~~*]") sameAs """*a \[b\~\~*]"""
+    }
+
+    @Test
+    fun `should keep an asterisk after a tilde pair in a committed link label literal while an outer em is open`() = runTest {
+        // given
+        val textFlow = "*a [b~~*](u) c*".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "em" {
+                    +"a "
+                    "a"("href" to "u") { +"b~~*" }
+                    +" c"
+                }
+            }
+        }
+    }
+
+    // GFM leaves the `*` opener unpaired (`<del>a *b [c</del>]`), but its em is
+    // already emitted, so the deferred del close takes it down too — the LIFO
+    // force-close a del close does outside a label (`~~a *b c~~`).
+    @Test
+    fun `DIVERGENCE - should close an em with a deferred outer del close by a tilde pair right before the closing bracket`() = runTest {
+        // given
+        val textFlow = "~~a *b [c~~]".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "del" {
+                    +"a "
+                    "em" { +"b [c" }
+                }
+                +"]"
+            }
+        }
+        assertRenderFixpoint("~~a *b [c~~]") sameAs """~~a *b \[c*~~]"""
+    }
+
+    @Test
+    fun `should close an outer mark with an equals pair right before the closing bracket of brackets that are not a link`() = runTest {
+        // given
+        val textFlow = "==a [b==]".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "mark" { +"a [b" }
+                +"]"
+            }
+        }
+        assertRenderFixpoint("==a [b==]") sameAs """==a \[b==]"""
+    }
+
+    @Test
+    fun `should keep a tilde pair right before the closing bracket of a committed link label literal while an outer del is open`() = runTest {
+        // given
+        val textFlow = "~~a [b~~](u) c~~".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "del" {
+                    +"a "
+                    "a"("href" to "u") { +"b~~" }
+                    +" c"
+                }
+            }
+        }
+    }
+
+    // A deferred close of a del/mark/sup or raw tag cuts through no other
+    // del/mark/sup or raw tag, as for an emphasis close: force-closing it would
+    // consume no closer of its own.
+
+    @Test
+    fun `DIVERGENCE - should keep a caret inside brackets literal while a del sits between it and the outer sup`() = runTest {
+        // given
+        val textFlow = "^a ~~b [c^]".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "sup" {
+                    +"a "
+                    "del" { +"b [c^]" }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `DIVERGENCE - should keep a tilde pair inside brackets literal while a mark sits between it and the outer del`() = runTest {
+        // given
+        val textFlow = "~~a ==b [c~~ d]".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "del" {
+                    +"a "
+                    "mark" { +"b [c~~ d]" }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `DIVERGENCE - should keep an html close tag inside brackets literal while a del sits between it and its open tag`() = runTest {
+        // given
+        val textFlow = "<i>a ~~b [c</i>]".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                tag("i") {
+                    +"a "
+                    "del" { +"b [c</i>]" }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should close an em with a deferred outer html element close inside brackets that are not a link`() = runTest {
+        // given
+        val textFlow = "<i>a *b [c</i>]".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                tag("i") {
+                    +"a "
+                    "em" { +"b [c" }
+                }
+                +"]"
+            }
+        }
+    }
+
+    // A `~~`/`==` held with an *opening* emphasis run in a label is not given
+    // up just because an em/strong is open before the `[`.
+
+    @Test
+    fun `should open a del around strong in a link label while an outer em is open`() = runTest {
+        // given
+        val textFlow = "*x [a ~~**b**~~](u) y*".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "em" {
+                    +"x "
+                    "a"("href" to "u") {
+                        +"a "
+                        "del" { "strong" { +"b" } }
+                    }
+                    +" y"
+                }
+            }
+        }
+        assertRenderFixpoint("*x [a ~~**b**~~](u) y*") sameAs "*x [a ~~**b**~~](u) y*"
+    }
+
+    @Test
+    fun `should open a mark before an asterisk in a link label while an outer em is open`() = runTest {
+        // given
+        val textFlow = "*x [a ==*b*==](u) y*".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "em" {
+                    +"x "
+                    "a"("href" to "u") {
+                        +"a "
+                        "mark" { +"*b*" }
+                    }
+                    +" y"
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should open a del around em in a link label while an outer strong is open`() = runTest {
+        // given
+        val textFlow = "**x [a ~~*b*~~](u) y**".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "strong" {
+                    +"x "
+                    "a"("href" to "u") {
+                        +"a "
+                        "del" { "em" { +"b" } }
+                    }
+                    +" y"
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should round-trip a del around strong in a link label inside an underscore em`() = runTest {
+        // given
+        val markdown = "_x [a ~~**b**~~](u) y_"
+
+        // when
+        val once = assertRenderFixpoint(markdown)
+
+        // then
+        flowOf(once).parse().mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "em" {
+                    +"x "
+                    "a"("href" to "u") {
+                        +"a "
+                        "del" { "strong" { +"b" } }
+                    }
+                    +" y"
+                }
+            }
+        }
+    }
+
+    /**
+     * Render [markdown] parsed three times over, asserting the second and third
+     * renders equal the first; returns the first.
+     */
+    private suspend fun assertRenderFixpoint(markdown: String): String {
+        val once = flowOf(markdown).parse().renderMarkdown()
+        val twice = flowOf(once).parse().renderMarkdown()
+        val thrice = flowOf(twice).parse().renderMarkdown()
+        twice sameAs once
+        thrice sameAs twice
+        return once
     }
 
 }
