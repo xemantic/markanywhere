@@ -6096,7 +6096,9 @@ private class ParserState(
 
     /**
      * Emit what [inlineBuffer] holds as literal text (a `!` held for an image
-     * `![`, a `$` held for math, a `~~` …) before a delimiter run starts in it.
+     * `![`, a `$` held for math, a `~~` …) before a `*` run starts in it. Only a
+     * `*` run: an intraword `_` (`foo!_bar`) or a `~`/`=` run stays literal as
+     * before, since its span would open to the end of the line.
      * For the can-open decision the run's previous char is then the buffer's
      * last char ([runOpenPrevChar]), not the one before the buffer
      * [processInlineChar] captured: `!` is punctuation, so the `*` of
@@ -6744,7 +6746,10 @@ private class ParserState(
                 } else if (inlineBuffer.endsWith("_")) {
                     inlineBuffer.append('_')
                 } else {
-                    flushInlineBufferBeforeRun()
+                    if (inlineBuffer.isNotEmpty()) {
+                        +inlineBuffer.toString()
+                        inlineBuffer.clear()
+                    }
                     inlineBuffer.append('_')
                 }
             }
@@ -6752,7 +6757,10 @@ private class ParserState(
                 if (inlineBuffer.endsWith("~")) {
                     inlineBuffer.append('~')
                 } else {
-                    flushInlineBufferBeforeRun()
+                    if (inlineBuffer.isNotEmpty()) {
+                        +inlineBuffer.toString()
+                        inlineBuffer.clear()
+                    }
                     inlineBuffer.append('~')
                 }
             }
@@ -6779,7 +6787,10 @@ private class ParserState(
                 if (inlineBuffer.endsWith("=")) {
                     inlineBuffer.append('=')
                 } else {
-                    flushInlineBufferBeforeRun()
+                    if (inlineBuffer.isNotEmpty()) {
+                        +inlineBuffer.toString()
+                        inlineBuffer.clear()
+                    }
                     inlineBuffer.append('=')
                 }
             }

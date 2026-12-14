@@ -367,4 +367,82 @@ class EmphasisFlankingTest {
         }
     }
 
+    // Only a `*` run reads the buffered char as its previous one: an
+    // intraword `_` after one stays literal, as in GFM.
+
+    @Test
+    fun `should keep an underscore after an equals sign intraword literal`() = runTest {
+        // given
+        val textFlow = "a=_b".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"a=_b" }
+        }
+    }
+
+    @Test
+    fun `should keep an underscore after an exclamation mark intraword literal`() = runTest {
+        // given
+        val textFlow = "foo!_bar".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"foo!_bar" }
+        }
+    }
+
+    @Test
+    fun `should keep underscores after an exclamation mark intraword literal`() = runTest {
+        // given
+        val textFlow = "x!_y_z".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"x!_y_z" }
+        }
+    }
+
+    @Test
+    fun `should keep an underscore after an equals sign before a word literal`() = runTest {
+        // given
+        val textFlow = "snake=_case and more".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"snake=_case and more" }
+        }
+    }
+
+    // GFM keeps an unclosed `*` literal (`<p>Hi!*.</p>`); the parser opens it
+    // eagerly, so it closes at the line end — the eager-open divergence.
+    @Test
+    fun `DIVERGENCE - should open emphasis eagerly after an exclamation mark before punctuation`() = runTest {
+        // given
+        val textFlow = "Hi!*.".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                +"Hi!"
+                "em" { +"." }
+            }
+        }
+    }
+
 }
