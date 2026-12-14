@@ -395,6 +395,33 @@ class CapturePageTest {
     }
 
     /**
+     * A first child that lays out no box of its own while its descendants do
+     * (`display:contents`) shows the content laid out, and a `[hidden]`
+     * element or a closed `<dialog>` never lays out a box, so neither costs
+     * a round of forcing. Issue #192.
+     */
+    @Test
+    fun `should not name findable content by a child laying out no box of its own`() {
+        // given
+        val page = NamedNodes(
+            Node("DIV", parent = 1, attributes = mapOf("hidden" to "until-found")),
+            Node("DIV", parent = 2, laidOut = false, attributes = mapOf("style" to "display:contents")),
+            Node("P", parent = 3),
+            Node("DETAILS", parent = 1),
+            Node("SUMMARY", parent = 5, display = "list-item"),
+            Node("DIV", parent = 5, laidOut = false, attributes = mapOf("hidden" to "")),
+            Node("DIALOG", parent = 5, laidOut = false),
+            Node("P", parent = 5, laidOut = false),
+        )
+
+        // when
+        val content = SnapshotDom(page.snapshot()).findableContentOutsideLayout()
+
+        // then - the details' paragraph, past its hidden div and closed dialog
+        assert(content == listOf(10))
+    }
+
+    /**
      * A closed `<details style="display:contents">` lays out no box of its
      * own, but its `<summary>` is laid out, so nothing around it skips its
      * content — which is named like that of any laid-out details. Issue #192.

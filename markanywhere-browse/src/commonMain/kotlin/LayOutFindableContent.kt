@@ -68,8 +68,13 @@ internal suspend fun Tab.layOutFindableContent(
 
 /**
  * The rounds of [Tab.layOutFindableContent], separated from CDP so they can
- * be exercised without a browser: [forceLayout] reports whether it laid out
- * anything, the snapshot is retaken only then.
+ * be exercised without a browser: [forceLayout] reports whether it asked
+ * Blink to lay out anything, the snapshot is retaken only then.
+ *
+ * Each round builds a [SnapshotDom] per document, and [captureEvents] builds
+ * them again for the final snapshot rather than having them passed through:
+ * a view is one linear pass over the snapshot's arrays, cheap next to the CDP
+ * round trips of a round, and the common page takes a single round anyway.
  */
 internal suspend fun layOutFindableContent(
     captureSnapshot: suspend () -> DOMSnapshot.CaptureSnapshotReturn,
@@ -115,8 +120,9 @@ private suspend fun Tab.forceLayout(backendNodeIds: List<Int>): Boolean = forceL
  * without a browser: [prepareDom], one batched [pushNodes], then [layOut] for
  * each node still in the page concurrently, a failure of one ignored — Blink
  * lays out a node that has no box (`display:none`) before it reports there is
- * no box model to return. `true` when a node was laid out, `false` when none
- * is in the page any more or on any other failure: the findable content is
+ * no box model to return, so a failure cannot be told apart from a node
+ * laid out without a box. `true` when any node was asked to lay out,
+ * `false` when none is in the page any more or on any other failure: the findable content is
  * then captured as the snapshot finds it, without retaking a snapshot that
  * cannot have changed.
  */
