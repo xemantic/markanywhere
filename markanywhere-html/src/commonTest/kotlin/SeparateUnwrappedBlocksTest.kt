@@ -919,6 +919,49 @@ class SeparateUnwrappedBlocksTest {
     }
 
     @Test
+    fun `should not end the paragraph run at a focusable separator`() = runTest {
+        // given — issue #200: a splitter widget never becomes a `---`, so it
+        // is a box simplifyHtml unwraps or keeps inline, which the paragraph
+        // holding the panes it splits can hold too
+        val input = semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                "div"(AccessibilityAnnotations.DISPLAY to "block") { +"A" }
+                "div"(AccessibilityAnnotations.DISPLAY to "flex") {
+                    "span"(AccessibilityAnnotations.DISPLAY to "block") { +"Left" }
+                    "div"(
+                        "role" to "separator",
+                        AccessibilityAnnotations.REF to "7",
+                        AccessibilityAnnotations.DISPLAY to "block",
+                    ) { }
+                    "span"(AccessibilityAnnotations.DISPLAY to "block") { +"Right" }
+                }
+            }
+        }
+
+        // when
+        val output = input.separateUnwrappedBlocks()
+
+        // then
+        output sameAs semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                "div"(AccessibilityAnnotations.DISPLAY to "block") { +"A" }
+                "div"(AccessibilityAnnotations.DISPLAY to "flex") {
+                    "p" {
+                        "span"(AccessibilityAnnotations.DISPLAY to "block") { +"Left" }
+                        "div"(
+                            "role" to "separator",
+                            AccessibilityAnnotations.REF to "7",
+                            AccessibilityAnnotations.DISPLAY to "block",
+                        ) { }
+                        +" "
+                        "span"(AccessibilityAnnotations.DISPLAY to "block") { +"Right" }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `should end a paragraph at the next stacked box`() = runTest {
         // given — loose text between stacked boxes in one container
         val input = semanticEvents(tagged = true) {

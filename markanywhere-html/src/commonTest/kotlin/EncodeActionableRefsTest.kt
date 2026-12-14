@@ -831,6 +831,47 @@ class EncodeActionableRefsTest {
     }
 
     @Test
+    fun `should put a table row's ref before content that cannot hold a span`() = runTest {
+        // given - issue #200: a span inside inline code would be code text, and
+        // one inside a nested table would sit before its rows, rendering after
+        // them as a new row
+        val input = semanticEvents {
+            "table" {
+                "tr"(AccessibilityAnnotations.REF to "4") {
+                    "code" { +"id-1" }
+                }
+                "tr"(AccessibilityAnnotations.REF to "5") {
+                    "table" { "tr" { "td" { +"A" } } }
+                }
+                "tr"(AccessibilityAnnotations.REF to "6") {
+                    "ul" { "li" { +"B" } }
+                }
+            }
+        }
+
+        // when
+        val output = input.encodeActionableRefs()
+
+        // then
+        output sameAs semanticEvents {
+            "table" {
+                "tr" {
+                    tag("span", "ref" to "4") { }
+                    "code" { +"id-1" }
+                }
+                "tr" {
+                    tag("span", "ref" to "5") { }
+                    "table" { "tr" { "td" { +"A" } } }
+                }
+                "tr" {
+                    tag("span", "ref" to "6") { }
+                    "ul" { "li" { +"B" } }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `should keep the ref of an empty row outside a table after its parent`() = runTest {
         // given - no table to hand it on in: an unrelated later table must
         // not take it

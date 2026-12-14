@@ -124,9 +124,11 @@ import kotlinx.coroutines.flow.onEach
  *   where it still tells more than the tag (an alert dialog, a non-modal
  *   dialog kept as a `section`). A role promoting to a block is promoted only
  *   where Markdown can hold a block — not in running text (a paragraph, a
- *   heading, inline formatting) and not on an element captured as an inline
- *   box (see [BlockRoleContext]) — and a separator the capture found
- *   actionable is a splitter widget, kept as a control rather than a `---`.
+ *   heading, inline code, a cell; inline formatting does not count, as a raw
+ *   `<b>` wrapping a block is opened as one) and, for a role holding text,
+ *   not on an element captured as an inline-level box (see
+ *   [BlockRoleContext]) — and a separator the capture found actionable is a
+ *   splitter widget ([isSplitter]), never a `---`.
  * - **ARIA keep-set (every preserved element)**: on top of each element's own
  *   whitelist, the accessible name and actionable state survive — `aria-label`,
  *   `aria-expanded`, `aria-haspopup`, `aria-current`, `aria-checked`,
@@ -596,11 +598,12 @@ private fun Flow<SemanticEvent>.simplifyHtmlRules(
     }
 
     // `role="separator"` → thematic break (void). A focusable one — the
-    // capture found it actionable — is a splitter widget instead (ARIA): it
-    // stays a control, carrying its ref, name and value, which a `---` cannot.
+    // capture found it actionable ([isSplitter]) — is a splitter widget
+    // instead (ARIA): it stays the generic element it is, kept as a control
+    // carrying its ref, name and value when the ref is kept, which a `---`
+    // cannot, and unwrapped when it is not.
     match({
-        isGenericContainer() && explicitRole() == "separator" && blockContext.promotes &&
-                AccessibilityAnnotations.REF !in extraKept(this)
+        isGenericContainer() && explicitRole() == "separator" && blockContext.promotes && !isSplitter()
     }) { event ->
         preserve("hr", preserveAttrs(event, "id")) { /* void */ }
     }
@@ -873,11 +876,14 @@ private val RUNNING_TEXT_TAGS = setOf(
  * running text ([RUNNING_TEXT_TAGS], a role promoted to one —
  * [RUNNING_TEXT_ROLES] — or a leaf role left unpromoted), and a role holding
  * text ([LEAF_BLOCK_ROLES]) not on an element the capture laid out on a line
- * of text, an `inline` or `inline-block` box. Not promoted, the element is the
- * generic container it otherwise is.
+ * of text, an inline-level box (`inline`, `inline-block`, `inline-flex`, …).
+ * A splitter ([isSplitter]) is never promoted. Not promoted, the element is
+ * the generic container it otherwise is.
  *
  * [simplifyHtml] promotes by it, and `separateUnwrappedBlocks` asks it which
- * elements will come out as blocks, so the two cannot disagree.
+ * elements will come out as blocks, so the two agree on every promotion it
+ * decides — though not on what becomes of an element left unpromoted, which
+ * depends on the rest of simplify's rules (a ref the caller keeps, say).
  */
 internal class BlockRoleContext {
 
@@ -894,10 +900,12 @@ internal class BlockRoleContext {
      */
     fun open(mark: SemanticEvent.Mark, display: CapturedDisplay): Boolean {
         val inRunningText = runningText.lastOrNull() ?: false
-        val role = if (mark.isGenericContainer()) mark.explicitRole() else null
+        // a splitter widget is never promoted: it stays a generic element
+        val role = if (mark.isGenericContainer() && !mark.isSplitter()) mark.explicitRole() else null
         val blockRole = role in BLOCK_ROLES
-        val box = (display as? CapturedDisplay.Known)?.value
-        val onTextLine = box == "inline" || box == "inline-block"
+        val box = (display as? Known)?.value
+        // `inline`, `inline-block`, `inline-flex`, `inline-grid`, `inline-table`
+        val onTextLine = box?.startsWith("inline") == true
         promotes = !inRunningText && !(onTextLine && role in LEAF_BLOCK_ROLES)
         val promoted = role != null && (!blockRole || promotes)
         runningText.addLast(
@@ -934,6 +942,15 @@ private val UNWRAPPED_TAGS = setOf(
  */
 internal fun SemanticEvent.Mark.isGenericContainer(): Boolean =
     name in UNWRAPPED_TAGS || name.isCustomElementName()
+
+/**
+ * Whether this is a separator the capture found actionable — a splitter
+ * widget (ARIA: a focusable separator), never a thematic break, whether or not
+ * the caller keeps its ref. [simplifyHtml] and [BlockRoleContext] (and so
+ * `separateUnwrappedBlocks`) both ask it, so they agree on it being no block.
+ */
+internal fun SemanticEvent.Mark.isSplitter(): Boolean =
+    explicitRole() == "separator" && this[AccessibilityAnnotations.REF] != null
 
 /**
  * Whether this is a generic element with the `img` role, which [simplifyHtml]

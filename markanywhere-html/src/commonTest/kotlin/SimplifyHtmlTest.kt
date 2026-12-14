@@ -1205,6 +1205,26 @@ class SimplifyHtmlTest {
     }
 
     @Test
+    fun `should not turn a focusable separator into a thematic break when its ref is not kept`() = runTest {
+        // given — issue #200: a splitter widget is no thematic break whether or
+        // not the caller keeps its ref, so the outcome does not hang on RefMode
+        val input = semanticEvents(tagged = true) {
+            +"Left"
+            "div"("role" to "separator", "aria-label" to "Resize", AccessibilityAnnotations.REF to "7") { }
+            +"Right"
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then — unwrapped like any other generic element
+        output sameAs semanticEvents {
+            +"Left"
+            +"Right"
+        }
+    }
+
+    @Test
     fun `should keep the value of a generic control built on a div`() = runTest {
         // given — a slider made of a `<div>`: its value is its state
         val input = semanticEvents(tagged = true) {
@@ -1346,6 +1366,54 @@ class SimplifyHtmlTest {
         output sameAs semanticEvents {
             +"Hello "
             +"World"
+        }
+    }
+
+    @Test
+    fun `should not promote a heading role on an inline flex or inline grid box`() = runTest {
+        // given — issue #200: an inline-flex or inline-grid box sits on its
+        // line of text like an inline-block one
+        val input = semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                +"Price "
+                "span"("role" to "heading", AccessibilityAnnotations.DISPLAY to "inline-flex") { +"Sale" }
+                +" today "
+                "span"("role" to "heading", AccessibilityAnnotations.DISPLAY to "inline-grid") { +"only" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            +"Price "
+            +"Sale"
+            +" today "
+            +"only"
+        }
+    }
+
+    @Test
+    fun `DIVERGENCE - should promote a block role on an uncaptured span in a div`() = runTest {
+        // given — issue #200: with no captured display only running-text tags
+        // tell a line of text, so a UA-default inline span still promotes
+        val input = semanticEvents(tagged = true) {
+            "div" {
+                +"Hello "
+                "span"("role" to "heading") { +"World" }
+                +" end"
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            +"Hello "
+            "h2" { +"World" }
+            +" end"
         }
     }
 

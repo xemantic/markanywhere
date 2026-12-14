@@ -162,7 +162,7 @@ public fun Flow<SemanticEvent>.separateUnwrappedBlocks(): Flow<SemanticEvent> = 
     // a `<div>`'s `block`, wrong only for a leading `display: contents` one.
     val displays = CapturedDisplayReader()
     // Which generic elements simplifyHtml will promote to a block — asked of
-    // the same reader it promotes by, so the two cannot disagree.
+    // the same context it promotes by, so the two agree on each promotion.
     val blockRoles = BlockRoleContext()
 
     // The path since the last inline content token, by depth (a frame's
