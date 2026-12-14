@@ -20,6 +20,7 @@ import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.sameAs
 import com.xemantic.kotlin.test.sameAsMarkdown
 import com.xemantic.markanywhere.SemanticEvent
+import com.xemantic.markanywhere.flow.SemanticEventScope
 import com.xemantic.markanywhere.flow.semanticEvents
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
@@ -2295,6 +2296,160 @@ class MarkdownRenderingTest {
             | --- |
             | b `\|` az |
             | b **\|** im |
+        """.trimIndent()
+    }
+
+    // Block children of a table cell (#219): a GFM cell holds only inline
+    // content, so each block boundary in it is written as `<br>`.
+
+    private fun tableWithCell(
+        cell: suspend SemanticEventScope.() -> Unit
+    ) = semanticEvents {
+        "table" {
+            "thead" { "tr" { "th" { +"A" }; "th" { +"B" } } }
+            "tbody" { "tr" { "td" { cell() }; "td" { +"z" } } }
+        }
+    }
+
+    private fun cellRow(cell: String) = """
+        | A | B |
+        | --- | --- |
+        | $cell | z |
+    """.trimIndent()
+
+    @Test
+    fun `should separate paragraphs in a table cell with br`() = runTest {
+        // given
+        val flow = tableWithCell { "p" { +"a" }; "p" { +"b" } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs cellRow("a<br>b")
+    }
+
+    @Test
+    fun `should separate a paragraph after emphasis in a table cell with br`() = runTest {
+        // given
+        val flow = tableWithCell { "p" { "strong" { +"Titel" } }; "p" { +"Text" } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs cellRow("**Titel**<br>Text")
+    }
+
+    @Test
+    fun `should keep the markers of a bullet list in a table cell`() = runTest {
+        // given
+        val flow = tableWithCell { "ul" { "li" { +"x" }; "li" { +"y" } } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs cellRow("- x<br>- y")
+    }
+
+    @Test
+    fun `should keep the numbering of an ordered list in a table cell`() = runTest {
+        // given
+        val flow = tableWithCell {
+            "ol" { "li" { +"erste" }; "li" { +"zweite" } }
+            "ol"("start" to "3") { "li" { "p" { +"dritte" } }; "li" { "p" { +"vierte" } } }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs cellRow("1. erste<br>2. zweite<br>3. dritte<br>4. vierte")
+    }
+
+    @Test
+    fun `should flatten a nested list in a table cell to its item markers`() = runTest {
+        // given
+        val flow = tableWithCell {
+            "ul" {
+                "li" { "p" { +"x" }; "ol" { "li" { +"n" }; "li" { +"m" } } }
+                "li" { +"y" }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs cellRow("- x<br>1. n<br>2. m<br>- y")
+    }
+
+    @Test
+    fun `should not write a br at the edges of a table cell`() = runTest {
+        // given
+        val flow = tableWithCell { "p" { }; "p" { +"a" }; "hr" { }; "p" { } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs cellRow("a")
+    }
+
+    @Test
+    fun `should separate headings, quotes, rules and code blocks in a table cell`() = runTest {
+        // given
+        val flow = tableWithCell {
+            "h2" { +"H" }
+            "blockquote" { "p" { +"q" } }
+            "hr" { }
+            "pre" { "code" { +"c\nd" } }
+            "p" { +"b" }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs cellRow("H<br>q<br>`c d`<br>b")
+    }
+
+    @Test
+    fun `should write a line break in a table cell as br`() = runTest {
+        // given
+        val flow = tableWithCell { +"a"; "br" { }; +"b" }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs cellRow("a<br>b")
+    }
+
+    @Test
+    fun `should separate a table from the text of its list item with a blank line`() = runTest {
+        // given — a table never interrupts a paragraph, so without the blank
+        // line it re-parses as the item's text
+        val flow = semanticEvents {
+            "ul" {
+                "li" {
+                    "p" { +"item" }
+                    "table" { "thead" { "tr" { "th" { +"A" } } }; "tbody" { "tr" { "td" { +"a" } } } }
+                }
+            }
+        }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs """
+            - item
+
+              | A |
+              | --- |
+              | a |
         """.trimIndent()
     }
 
