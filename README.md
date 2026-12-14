@@ -190,6 +190,21 @@ Note: Typically `markdownFlow: Flow<String>` represents a Markdown text stream, 
 
 > Backed by the first test in [`AppendSemanticEventsTest`](markanywhere-js/src/jsTest/kotlin/AppendSemanticEventsTest.kt) — `should append the README DOM example`.
 
+### Rendering Markdown with Compose Multiplatform
+
+```kotlin
+@Composable
+fun Answer(tokens: Flow<String>) {
+    val events = remember(tokens) { tokens.parse() }
+    Markanywhere(events)
+}
+```
+
+Renders the Markdown with Material 3 as it streams in — only the growing end of the document recomposes, at most once per frame.
+See [`markanywhere-compose`](markanywhere-compose/README.md) for lazy lists, styling and replacing the rendering of each kind of block.
+
+> Backed by [`MarkanywhereUiTest`](markanywhere-compose/src/jvmTest/kotlin/MarkanywhereUiTest.kt) — `should render the README example`.
+
 ### Transforming the event stream
 
 ```kotlin
@@ -342,6 +357,7 @@ See [markanywhere-parse/README.md](markanywhere-parse/README.md) for a full list
 | `markanywhere-html-spec` | Facts of the HTML standard shared by the parser, the renderers and the HTML pipeline: HTML whitespace (`isHtmlWhitespace`, `isHtmlBlank`), void and raw text elements, and `Mark.classList` |
 | `markanywhere-yaml`      | Streaming YAML codec: `Flow<String>.parseYaml()` → `entry` / `item` events, and `renderYaml()` back — the front matter body, usable on its own |
 | `markanywhere-render`    | HTML renderer: `Flow<SemanticEvent>` → HTML string                  |
+| [`markanywhere-compose`](markanywhere-compose/README.md) | Compose Multiplatform (Material 3) renderer: `Flow<SemanticEvent>` → UI, recomposing only the growing end of a streamed document |
 | `markanywhere-transform` | DSL for rewriting event streams on the fly                          |
 | `markanywhere-flow`      | Utilities for composing and splitting event flows                   |
 | `markanywhere-extract`   | Utilities for extracting structured data from event streams         |

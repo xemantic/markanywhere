@@ -27,6 +27,7 @@ include(
     "markanywhere-html-spec",
     "markanywhere-yaml",
     "markanywhere-render",
+    "markanywhere-compose",
     "markanywhere-parse",
     "markanywhere-extract",
     "markanywhere-js",
