@@ -831,6 +831,70 @@ class EncodeActionableRefsTest {
     }
 
     @Test
+    fun `should put a table row's ref before its inline code`() = runTest {
+        // given - issue #200: a span inside Markdown inline code would be
+        // code text
+        val input = semanticEvents {
+            "table" {
+                "tr"(AccessibilityAnnotations.REF to "4") {
+                    "code" { +"id-1" }
+                }
+            }
+        }
+
+        // when
+        val output = input.encodeActionableRefs()
+
+        // then
+        output sameAs semanticEvents {
+            "table" {
+                "tr" {
+                    tag("span", "ref" to "4") { }
+                    "code" { +"id-1" }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should put a table row's ref inside a block-level first child`() = runTest {
+        // given - issue #200: a span before a block such as a `textarea` would
+        // be written right below the table and re-parse as a row of it
+        val input = semanticEvents {
+            "table" {
+                "tbody" {
+                    "tr" { "td" { +"h" } }
+                    "tr"(AccessibilityAnnotations.REF to "5") {
+                        tag("textarea") { +"note" }
+                    }
+                    "tr" { "td" { +"z" } }
+                }
+            }
+        }
+
+        // when
+        val output = input.encodeActionableRefs()
+        val markdown = output.renderMarkdown()
+
+        // then
+        output sameAs semanticEvents {
+            "table" {
+                "tbody" {
+                    "tr" { "td" { +"h" } }
+                    "tr" {
+                        tag("textarea") {
+                            tag("span", "ref" to "5") { }
+                            +"note"
+                        }
+                    }
+                    "tr" { "td" { +"z" } }
+                }
+            }
+        }
+        assert(flowOf(markdown).parse().renderMarkdown() == markdown)
+    }
+
+    @Test
     fun `should keep the ref of an empty row outside a table after its parent`() = runTest {
         // given - no table to hand it on in: an unrelated later table must
         // not take it

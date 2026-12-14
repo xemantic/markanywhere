@@ -1350,6 +1350,54 @@ class SimplifyHtmlTest {
     }
 
     @Test
+    fun `should not promote a heading role on an inline flex or inline grid box`() = runTest {
+        // given — issue #200: an inline-flex or inline-grid box sits on its
+        // line of text like an inline-block one
+        val input = semanticEvents(tagged = true) {
+            "div"(AccessibilityAnnotations.DISPLAY to "block") {
+                +"Price "
+                "span"("role" to "heading", AccessibilityAnnotations.DISPLAY to "inline-flex") { +"Sale" }
+                +" today "
+                "span"("role" to "heading", AccessibilityAnnotations.DISPLAY to "inline-grid") { +"only" }
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            +"Price "
+            +"Sale"
+            +" today "
+            +"only"
+        }
+    }
+
+    @Test
+    fun `DIVERGENCE - should promote a block role on an uncaptured span in a div`() = runTest {
+        // given — issue #200: with no captured display only running-text tags
+        // tell a line of text, so a UA-default inline span still promotes
+        val input = semanticEvents(tagged = true) {
+            "div" {
+                +"Hello "
+                "span"("role" to "heading") { +"World" }
+                +" end"
+            }
+        }
+
+        // when
+        val output = input.simplifyHtml()
+
+        // then
+        output sameAs semanticEvents {
+            +"Hello "
+            "h2" { +"World" }
+            +" end"
+        }
+    }
+
+    @Test
     fun `should promote a list laid out as an inline flex or inline-block container`() = runTest {
         // given — the container lays its items out as blocks whatever its own
         // box is

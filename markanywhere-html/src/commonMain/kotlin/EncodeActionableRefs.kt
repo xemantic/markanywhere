@@ -126,7 +126,8 @@ internal val LINK_BLOCK_CONTENT_TAGS: Set<String> = setOf(
  * `ref:<id>:<href>` destination; a block-wrapping `<a>` (rendered as a raw tag)
  * and every other ref-bearing element take the short `ref="<id>"` attribute —
  * on a tagged `span` around the content of an untagged list item, heading or
- * cell (a table row's in its first cell), or around an untagged image, whose
+ * cell, on an empty one where an untagged table row's content starts (see
+ * [moveRowRefs]), or around an untagged image, whose
  * Markdown syntax carries no attributes (see
  * [moveRefsOffAttributelessBlocks]). Elements without a ref pass through
  * untouched.
@@ -326,7 +327,8 @@ private fun Flow<SemanticEvent>.moveRefsOffAttributelessBlocks(): Flow<SemanticE
  * row's own content starts: inside its first cell, apart from anything the
  * cell carries itself (the cell's ref and state describe another control), or
  * at the start of whatever else comes first (a link directly in the row),
- * before it when that cannot hold it (text, a void element).
+ * before it when that cannot hold it (text, a void element, Markdown inline
+ * code — see [takesRowSpanBefore]).
  * A row with no content at all hands it on to the first cell of a later row
  * of the same table — a cell made for it would set the column count of a
  * table it comes first in — or, when none follows, puts it right after that
@@ -357,6 +359,16 @@ private fun Flow<SemanticEvent>.moveRowRefs(): Flow<SemanticEvent> = flow {
     fun tableLevel(): Int = open.lastIndexOf("table")
 
     collect { event ->
+        // Nothing pending and no ref-bearing row opening: only track nesting.
+        if (pending.isEmpty() && !(event is Mark && event.isRefRow())) {
+            when (event) {
+                is Mark -> open.addLast(event.name)
+                is Unmark -> open.removeLastOrNull()
+                is Text -> { /* text does not nest */ }
+            }
+            emit(event)
+            return@collect
+        }
         when (event) {
             is Text -> {
                 // text directly in a row is the row's own content
@@ -373,10 +385,10 @@ private fun Flow<SemanticEvent>.moveRowRefs(): Flow<SemanticEvent> = flow {
                 val handedOn = if (cell) pending.filter {
                     it.closedEmpty && it.ownerLevel >= 0 && it.ownerLevel == tableLevel()
                 } else emptyList()
-                // a void element cannot hold the span: it goes before it
-                val inside = event.name !in HTML_VOID_ELEMENTS
+                // a mark that cannot hold the span: it goes before it
+                val inside = !event.takesRowSpanBefore()
                 if (!inside) emitSpans(direct)
-                if (!event.isTagged && event.name == "tr" && event.carriesRef()) {
+                if (event.isRefRow()) {
                     val (moved, kept) = event.attributes.entries.partition { it.key.isMovedToRefSpan() }
                     emit(event.copy(attributes = kept.associate { it.toPair() }))
                     val table = tableLevel()
@@ -405,6 +417,18 @@ private fun Flow<SemanticEvent>.moveRowRefs(): Flow<SemanticEvent> = flow {
 }
 
 private val TABLE_CELLS = setOf("td", "th")
+
+// Whether a row's ref span goes before this first child of the row rather
+// than into it: a void element holds nothing, and inside Markdown inline code
+// the span would be code text. Any other first child, a block-level one
+// included, takes the span inside, the one placement whose render re-parses
+// unchanged (a span before a `textarea` or a nested table is written right
+// below the table and re-parses as a row of it).
+private fun Mark.takesRowSpanBefore(): Boolean =
+    name in HTML_VOID_ELEMENTS || (!isTagged && name == "code")
+
+// An untagged table row carrying a ref, which [moveRowRefs] moves onto a span.
+private fun Mark.isRefRow(): Boolean = !isTagged && name == "tr" && carriesRef()
 
 private fun SemanticEvent.carriesRef(): Boolean =
     this is Mark && this[AccessibilityAnnotations.REF] != null

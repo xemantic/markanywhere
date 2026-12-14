@@ -124,9 +124,11 @@ import kotlinx.coroutines.flow.onEach
  *   where it still tells more than the tag (an alert dialog, a non-modal
  *   dialog kept as a `section`). A role promoting to a block is promoted only
  *   where Markdown can hold a block — not in running text (a paragraph, a
- *   heading, inline formatting) and not on an element captured as an inline
- *   box (see [BlockRoleContext]) — and a separator the capture found
- *   actionable is a splitter widget, kept as a control rather than a `---`.
+ *   heading, inline code, a cell; inline formatting does not count, as a raw
+ *   `<b>` wrapping a block is opened as one) and, for a role holding text,
+ *   not on an element captured as an inline-level box (see
+ *   [BlockRoleContext]) — and a separator the capture found actionable is a
+ *   splitter widget, kept as a control rather than a `---`.
  * - **ARIA keep-set (every preserved element)**: on top of each element's own
  *   whitelist, the accessible name and actionable state survive — `aria-label`,
  *   `aria-expanded`, `aria-haspopup`, `aria-current`, `aria-checked`,
@@ -873,11 +875,13 @@ private val RUNNING_TEXT_TAGS = setOf(
  * running text ([RUNNING_TEXT_TAGS], a role promoted to one —
  * [RUNNING_TEXT_ROLES] — or a leaf role left unpromoted), and a role holding
  * text ([LEAF_BLOCK_ROLES]) not on an element the capture laid out on a line
- * of text, an `inline` or `inline-block` box. Not promoted, the element is the
- * generic container it otherwise is.
+ * of text, an inline-level box (`inline`, `inline-block`, `inline-flex`, …).
+ * Not promoted, the element is the generic container it otherwise is.
  *
  * [simplifyHtml] promotes by it, and `separateUnwrappedBlocks` asks it which
- * elements will come out as blocks, so the two cannot disagree.
+ * elements will come out as blocks, so the two agree on every promotion it
+ * decides — though not on what becomes of an element left unpromoted, which
+ * depends on the rest of simplify's rules (a ref the caller keeps, say).
  */
 internal class BlockRoleContext {
 
@@ -896,8 +900,9 @@ internal class BlockRoleContext {
         val inRunningText = runningText.lastOrNull() ?: false
         val role = if (mark.isGenericContainer()) mark.explicitRole() else null
         val blockRole = role in BLOCK_ROLES
-        val box = (display as? CapturedDisplay.Known)?.value
-        val onTextLine = box == "inline" || box == "inline-block"
+        val box = (display as? Known)?.value
+        // `inline`, `inline-block`, `inline-flex`, `inline-grid`, `inline-table`
+        val onTextLine = box?.startsWith("inline") == true
         promotes = !inRunningText && !(onTextLine && role in LEAF_BLOCK_ROLES)
         val promoted = role != null && (!blockRole || promotes)
         runningText.addLast(
