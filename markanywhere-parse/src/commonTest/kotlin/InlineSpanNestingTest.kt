@@ -903,6 +903,153 @@ class InlineSpanNestingTest {
         }
     }
 
+    // A `\` that ends the input, or escapes nothing, is literal text after
+    // the delimiter run it held (issue #212 items 7 and 18).
+
+    @Test
+    fun `should keep a backslash ending the input after paragraph text`() = runTest {
+        // given
+        val textFlow = "a \\".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"a \\" }
+        }
+    }
+
+    @Test
+    fun `should keep a backslash ending the input after a held tilde pair and asterisk`() = runTest {
+        // given
+        val textFlow = "a ~~*\\".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"a ~~*\\" }
+        }
+    }
+
+    @Test
+    fun `should keep a backslash ending the input after a held mark pair and strong run`() = runTest {
+        // given
+        val textFlow = "==**\\".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"==**\\" }
+        }
+    }
+
+    @Test
+    fun `should keep a backslash ending the input after a held tilde pair in a heading`() = runTest {
+        // given
+        val textFlow = "# ~~*\\".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "h1" { +"~~*\\" }
+        }
+    }
+
+    @Test
+    fun `should keep a backslash ending the input in a heading`() = runTest {
+        // given
+        val textFlow = "# a\\".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "h1" { +"a\\" }
+        }
+    }
+
+    @Test
+    fun `should keep a backslash ending the input on a paragraph continuation line`() = runTest {
+        // given
+        val textFlow = "a\nb ~~*\\".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"a\nb ~~*\\" }
+        }
+    }
+
+    @Test
+    fun `should keep a tilde pair and an asterisk before a backslash escaping nothing literal`() = runTest {
+        // given
+        val textFlow = "a ~~*\\x".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"a ~~*\\x" }
+        }
+    }
+
+    @Test
+    fun `should keep a tilde pair and an asterisk before a backslash ending the line literal`() = runTest {
+        // given
+        val textFlow = "a ~~*\\\n".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" { +"a ~~*\\" }
+        }
+    }
+
+    @Test
+    fun `should keep a tilde pair and an asterisk before a hard line break backslash literal`() = runTest {
+        // given
+        val textFlow = "a ~~*\\\nb".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                +"a ~~*"
+                "br" {}
+                +"\nb"
+            }
+        }
+    }
+
+    @Test
+    fun `should keep the source order of a held tilde pair and asterisk before a backslash and a trailing space`() = runTest {
+        // given
+        val textFlow = "- a ~~*\\ ".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "ul" { "li" { "p" { +"a ~~*\\" } } }
+        }
+    }
+
     @Test
     fun `should keep a tilde pair before a hard line break backslash literal`() = runTest {
         // given

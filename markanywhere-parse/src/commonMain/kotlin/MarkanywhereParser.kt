@@ -2930,7 +2930,7 @@ private class ParserState(
         escaped = false
         if (inEntityRef) abortEntityRef()
         val run = inlineBuffer.toString()
-        if (run in ESCAPE_HELD_RUNS) {
+        if (run in ESCAPE_HELD_RUNS || inlineBuffer.isToggleThenEmphasisRun()) {
             inlineBuffer.clear()
             +run
         }
@@ -7711,11 +7711,15 @@ private class ParserState(
         while (true) {
             when (val mode = blockMode) {
                 is Heading -> {
+                    // A `\` ending the input escapes nothing: literal text
+                    // (GFM §6.7) — [flushInline] alone would drop it.
+                    if (escaped) emitPendingEscapeAsLiteral()
                     flushInline()
                     unmark("h${mode.level}")
                     replaceMode(Start)
                 }
                 Paragraph -> {
+                    if (escaped) emitPendingEscapeAsLiteral()
                     flushInline()
                     flushPendingTrailingBackslash()
                     unmark("p")
@@ -7737,6 +7741,7 @@ private class ParserState(
                         }
                         emitParagraphLineBreak()
                         processInlineContent(line.trimEnd(' '))
+                        if (escaped) emitPendingEscapeAsLiteral()
                         flushInline()
                     }
                     flushPendingTrailingBackslash()

@@ -653,7 +653,8 @@ public fun Flow<SemanticEvent>.asMarkdown(): Flow<String> = flow {
         val link = if (context == TEXT_MARKDOWN) labelLink() else null
         val escaped = escapeInlineSyntax(
             text = text,
-            before = prevWrittenChar(),
+            // A fresh Markdown line starts after its container prefix (`> `).
+            before = if (freshBlockLine && !inLabel()) '\n' else prevWrittenChar(),
             next = if (inCell && next == '\n') null else next,
             oneLine = oneLine,
             mask = spanEscapeMask(),
@@ -2488,7 +2489,7 @@ private fun escapeInlineSyntax(
             // A `~` / `~~` run toggles a del wherever it stands, except at the
             // end of a line, where it stays literal — unless it starts the
             // line, where three of them open a fence.
-            '~' -> after != '\n' || prev == '\n' || joinsRun
+            '~' -> after != '\n' || startsLine(text, i, before) || joinsRun
             // Only an `==` run toggles a mark, and it too stays literal at the
             // end of a line.
             '=' -> joinsRun || (end - i == 2 && after != '\n')
@@ -2534,6 +2535,16 @@ private fun escapeInlineSyntax(
         i = end
     }
     return out?.toString() ?: text
+}
+
+// Whether only spaces stand between a line start and [index] of [text],
+// [before] being the char written right before the text. Any number of them:
+// a fence may be indented up to three, and the renderer trims the leading
+// spaces of a fresh Markdown line.
+private fun startsLine(text: String, index: Int, before: Char): Boolean {
+    var k = index - 1
+    while (k >= 0 && text[k] == ' ') k--
+    return if (k < 0) before == '\n' else text[k] == '\n'
 }
 
 // Whether a `<` whose next char is at [index] of [text] (or [next] past its

@@ -1572,6 +1572,30 @@ class MarkdownRenderingTest {
     }
 
     @Test
+    fun `should escape a tilde fence that is blockquote paragraph text`() = runTest {
+        // given
+        val flow = semanticEvents { "blockquote" { "p" { +"~~~" } } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "> \\~\\~\\~"
+    }
+
+    @Test
+    fun `should escape a tilde fence after leading spaces in paragraph text`() = runTest {
+        // given
+        val flow = semanticEvents { "p" { +"a\n  ~~~\nb" } }
+
+        // when
+        val markdown = flow.renderMarkdown()
+
+        // then
+        markdown sameAs "a\n\\~\\~\\~\nb"
+    }
+
+    @Test
     fun `should escape a thematic break that is paragraph text`() = runTest {
         // given
         val flow = semanticEvents { "p" { +"---" } }

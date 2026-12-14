@@ -688,6 +688,42 @@ class InlineSyntaxEscapingRoundTripTest {
         assertMarkdownFixpoint(markdown)
     }
 
+    @Test
+    fun `should escape a tilde fence starting a blockquote paragraph`() = runTest {
+        // given
+        val events = semanticEvents { "blockquote" { "p" { +"~~~" } } }
+        // when
+        val (once, twice, thrice) = renderThreePasses(events)
+        // then
+        once sameAs "> \\~\\~\\~"
+        twice sameAs once
+        thrice sameAs twice
+    }
+
+    @Test
+    fun `should escape a tilde fence after leading spaces`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +"  ~~~" } }
+        // when
+        val (once, twice, thrice) = renderThreePasses(events)
+        // then
+        once sameAs "  \\~\\~\\~"
+        flowOf(once).parse().mergeAdjacentText() sameAs semanticEvents { "p" { +"~~~" } }
+        thrice sameAs twice
+    }
+
+    @Test
+    fun `should escape a tilde fence on an indented continuation line`() = runTest {
+        // given
+        val events = semanticEvents { "p" { +"a\n  ~~~\nb" } }
+        // when
+        val (once, twice, thrice) = renderThreePasses(events)
+        // then
+        once sameAs "a\n\\~\\~\\~\nb"
+        twice sameAs once
+        thrice sameAs twice
+    }
+
     // --- round 3: less-than signs, HTML blocks in list items, line starts --
 
     // The first render need not be canonical; every later one must be.

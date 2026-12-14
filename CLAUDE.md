@@ -238,7 +238,7 @@ If the fix is bounded (one inline construct, one or two lines of lookahead), it'
   Whether a raw tag opens a block is judged by `atBlockStart` (nothing written in the block yet), captured *before* a deferred paragraph starts: `startBlock()` clears `atLineStart`, so a tag that is a paragraph's first content would otherwise look mid-line.
   A literal character reference (`&amp;`) is escaped too, judged across text events like `<` (the parser splits text at an escaped `&`).
   A type-6 tag whose content left its line closes on a line of its own (`closesAsBlock`), or the content line ending in `</div>` is read raw or as Markdown depending on its first char.
-  A `\` before non-syntax punctuation (`\-`) is left unescaped for the same reason.
+  A `\` before *any* ASCII punctuation (`\-`, `\.`) is escaped too (`\\-`), or the parser reads it as an escape and drops it — safe now that text read back raw for certain is written verbatim, and the uncertain kind gets a character reference like every other escape (#212).
   (3) The renderer's `<` escaping must match the parser's inline-HTML speculation exactly (`lessThanStartsInlineHtml` ↔ `canFollowInlineHtmlOpen`/`isEmailAutolinkCandidate`): a speculating `<` holds the rest of the line as raw text, so any mismatch grows backslashes.
   It and the type-6 tag set (`HTML_BLOCK_START_TAGS` ↔ `HTML_BLOCK_TYPE6_TAGS`) are pinned by sweeps in `InlineSyntaxEscapingRoundTripTest`.
 - The parser is designed for **incremental, real-time rendering of streamed LLM Markdown output** — it emits semantic events append-only as characters arrive, with no retraction.
