@@ -1858,6 +1858,102 @@ class InlineSpanNestingTest {
         }
     }
 
+    // A `~~`/`==` held with an *opening* emphasis run in a label is not given
+    // up just because an em/strong is open before the `[`.
+
+    @Test
+    fun `should open a del around strong in a link label while an outer em is open`() = runTest {
+        // given
+        val textFlow = "*x [a ~~**b**~~](u) y*".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "em" {
+                    +"x "
+                    "a"("href" to "u") {
+                        +"a "
+                        "del" { "strong" { +"b" } }
+                    }
+                    +" y"
+                }
+            }
+        }
+        assertRenderFixpoint("*x [a ~~**b**~~](u) y*") sameAs "*x [a ~~**b**~~](u) y*"
+    }
+
+    @Test
+    fun `should open a mark before an asterisk in a link label while an outer em is open`() = runTest {
+        // given
+        val textFlow = "*x [a ==*b*==](u) y*".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "em" {
+                    +"x "
+                    "a"("href" to "u") {
+                        +"a "
+                        "mark" { +"*b*" }
+                    }
+                    +" y"
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should open a del around em in a link label while an outer strong is open`() = runTest {
+        // given
+        val textFlow = "**x [a ~~*b*~~](u) y**".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "strong" {
+                    +"x "
+                    "a"("href" to "u") {
+                        +"a "
+                        "del" { "em" { +"b" } }
+                    }
+                    +" y"
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should round-trip a del around strong in a link label inside an underscore em`() = runTest {
+        // given
+        val markdown = "_x [a ~~**b**~~](u) y_"
+
+        // when
+        val once = assertRenderFixpoint(markdown)
+
+        // then
+        flowOf(once).parse().mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "em" {
+                    +"x "
+                    "a"("href" to "u") {
+                        +"a "
+                        "del" { "strong" { +"b" } }
+                    }
+                    +" y"
+                }
+            }
+        }
+    }
+
     /**
      * Render [markdown] parsed three times over, asserting the second and third
      * renders equal the first; returns the first.

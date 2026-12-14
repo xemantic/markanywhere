@@ -295,4 +295,76 @@ class EmphasisFlankingTest {
         }
     }
 
+    // The `!` (or `$`, `=`, …) counts for the opening side only: a closer
+    // between it and a word char still closes the span its opener already
+    // emitted, or the span would run to the end of the line (see #164).
+
+    @Test
+    fun `should close strong after an exclamation mark before a word char`() = runTest {
+        // given
+        val textFlow = "**Hi!**there".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "strong" { +"Hi!" }
+                +"there"
+            }
+        }
+    }
+
+    @Test
+    fun `should close em after an exclamation mark before a word char`() = runTest {
+        // given
+        val textFlow = "*foo!*bar".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "em" { +"foo!" }
+                +"bar"
+            }
+        }
+    }
+
+    @Test
+    fun `should close strong after an equals sign before a word char`() = runTest {
+        // given
+        val textFlow = "**x=**y".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "strong" { +"x=" }
+                +"y"
+            }
+        }
+    }
+
+    @Test
+    fun `should close strong after a dollar sign before a word char`() = runTest {
+        // given
+        val textFlow = "**US$**5".chunkedRandomly().asFlow()
+
+        // when
+        val parsed = textFlow.parse()
+
+        // then
+        parsed.mergeAdjacentText() sameAs semanticEvents {
+            "p" {
+                "strong" { +"US$" }
+                +"5"
+            }
+        }
+    }
+
 }

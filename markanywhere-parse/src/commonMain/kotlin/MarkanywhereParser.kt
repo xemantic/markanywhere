@@ -1760,6 +1760,14 @@ private class ParserState(
     private var prevInlineChar: Char? = null
     private var runPrevChar: Char? = null
 
+    // The char before a run that starts right after a flushed buffer (a `!`
+    // held for `![`, a `$`, …), when it differs from [runPrevChar]; null
+    // otherwise. Only the *can-open* decision reads it (`x!*[y](u)*` opens):
+    // can-close keeps [runPrevChar], the char before the buffer, so a closer
+    // after such punctuation before a word char still closes the span its
+    // opener already emitted (`**Hi!**there`, see issue #164).
+    private var runOpenPrevChar: Char? = null
+
     // Custom markup state
     private var customMarkupClosingBuffer = StringBuilder()
     private var customMarkupInClosingTag = false
@@ -1917,7 +1925,8 @@ private class ParserState(
         next: Char?,
         mayOpen: Boolean = true
     ) {
-        val (flankOpen, canClose) = emphasisFlanking(runChar, runPrevChar, next)
+        val flankOpen = emphasisFlanking(runChar, runOpenPrevChar ?: runPrevChar, next).first
+        val canClose = emphasisFlanking(runChar, runPrevChar, next).second
         val canOpen = flankOpen && mayOpen
         if (!canOpen && !canClose) {
             +runChar.toString().repeat(runLen)
@@ -2046,16 +2055,6 @@ private class ParserState(
         return if (run.length in 1..3 && run[0] in "*_" && run.all { it == run[0] }) run else null
     }
 
-    /**
-     * Whether a [runChar] run may close an open em/strong, or defer a close of
-     * one opened before the current label's `[` — flanking aside.
-     */
-    private fun mayCloseEmphasis(runChar: Char): Boolean =
-        listOf("em", "strong").any { name ->
-            isInlineClosable(name, runChar) ||
-                canDeferOuterCloseTo(outerFrameIndex(name, isTagged = false, delimChar = runChar))
-        }
-
     /** Whether the pending `*`/`_` run in [inlineBuffer] closes (or defers a close of) an em/strong before [next]. */
     private fun isPendingEmphasisCloserBefore(next: Char): Boolean {
         val run = pendingEmphasisRun() ?: return false
@@ -2085,7 +2084,7 @@ private class ParserState(
             openInlineSpan(name, c)
             return true
         }
-        if (!emphasisFlanking(c, runPrevChar, next).first) return false
+        if (!emphasisFlanking(c, runOpenPrevChar ?: runPrevChar, next).first) return false
         val names = when (run.length) {
             1 -> listOf("em")
             2 -> listOf("strong")
@@ -6098,15 +6097,16 @@ private class ParserState(
     /**
      * Emit what [inlineBuffer] holds as literal text (a `!` held for an image
      * `![`, a `$` held for math, a `~~` …) before a delimiter run starts in it.
-     * The run's previous char is then the buffer's last char, not the one before
-     * the buffer [processInlineChar] captured: `!` is punctuation, so the `*` of
+     * For the can-open decision the run's previous char is then the buffer's
+     * last char ([runOpenPrevChar]), not the one before the buffer
+     * [processInlineChar] captured: `!` is punctuation, so the `*` of
      * `x!*[y](u)*` is left-flanking.
      */
     private suspend fun SemanticEventScope.flushInlineBufferBeforeRun() {
         if (inlineBuffer.isEmpty()) return
         +inlineBuffer.toString()
         inlineBuffer.clear()
-        runPrevChar = prevInlineChar
+        runOpenPrevChar = prevInlineChar
     }
 
     private suspend fun SemanticEventScope.processInlineChar(char: Char) {
@@ -6123,6 +6123,7 @@ private class ParserState(
         // captured value is harmless because it won't be read until a run resolves.
         if (inlineBuffer.isEmpty()) {
             runPrevChar = prevInlineChar
+            runOpenPrevChar = null
         }
         try {
             processInlineCharImpl(char)
@@ -6164,6 +6165,7 @@ private class ParserState(
                 if (char in ASCII_PUNCTUATION && stars.length <= 3) {
                     toggleInlineSpan(if (toggle[0] == '~') "del" else "mark", toggle[0], toggle, runPrevChar)
                     runPrevChar = toggle[1]
+                    runOpenPrevChar = null
                     if (!openHeldRun(stars, char)) +stars
                 } else +(toggle + stars)
             }
@@ -6665,10 +6667,12 @@ private class ParserState(
             }
             // Before an emphasis run (`~~**a**~~`) it is held with that run until
             // the char after it is known — not before a `*` that may close an
-            // enclosing em/strong (`*a~~*`), or defer a close of one opened
-            // before the current label's `[` (`*a [b~~*]`): that run is the
-            // closer's content.
-            char == '*' && inlineBuffer.toString() in SPAN_TOGGLE_RUNS && !mayCloseEmphasis('*') -> {
+            // enclosing em/strong (`*a~~*`): that run is the closer's content.
+            // (One that may only defer a close of an em/strong opened before
+            // the current label's `[` is still held: the char after it decides,
+            // or the label's `]` does — `*a [b~~*]`, see flushInlineLabelClose.)
+            char == '*' && inlineBuffer.toString() in SPAN_TOGGLE_RUNS &&
+                !isInlineClosable("em", '*') && !isInlineClosable("strong", '*') -> {
                 inlineBuffer.append('*')
             }
             // A held `~~*` / `==**` resolves on the char after the emphasis run:
@@ -6685,6 +6689,7 @@ private class ParserState(
                     toggleInlineSpan(if (toggle[0] == '~') "del" else "mark", toggle[0], toggle, runPrevChar)
                 } else +toggle
                 runPrevChar = toggle[1]
+                runOpenPrevChar = null
                 if (stars <= 3) resolveEmphasisRun('*', stars, char) else +"*".repeat(stars)
                 pendingDeferredChar = char
             }
@@ -7017,6 +7022,42 @@ private class ParserState(
         // literal text inside the still-open span, so the span's delimiter run
         // grew by one on every render→parse round-trip (the unbounded `…)*` →
         // `…)**` instability of the Brave SERP dump).
+        // A `~~`/`==` run held with the emphasis run after it (`*a [b~~*]`)
+        // resolves as the two runs it is, the toggle run first.
+        if (inlineBuffer.isToggleThenEmphasisRun()) {
+            val toggle = inlineBuffer.substring(0, 2)
+            val stars = inlineBuffer.substring(2)
+            inlineBuffer.clear()
+            inlineBuffer.append(toggle)
+            resolveLabelEndRun(next)
+            if (inlineBuffer.isNotEmpty()) {
+                +inlineBuffer.toString()
+                inlineBuffer.clear()
+            }
+            inlineBuffer.append(stars)
+            runPrevChar = toggle[1]
+            runOpenPrevChar = null
+        }
+        resolveLabelEndRun(next)
+        // Any leftover run (no matching label-local frame) flushes as literal text
+        // — same fallback the rest of the parser uses when a run can't resolve.
+        if (inlineBuffer.isNotEmpty()) {
+            +inlineBuffer.toString()
+            inlineBuffer.clear()
+        }
+        // Drain inlineOpenStack down to the watermark (LIFO close).
+        while (inlineOpenStack.size > linkLabelOuterStackDepth) {
+            val frame = inlineOpenStack.removeLast()
+            unmark(frame.name, isTagged = frame.isTagged)
+        }
+    }
+
+    /**
+     * Resolve the delimiter run pending in [inlineBuffer] at a label's end: close
+     * the label-local span(s) it matches, else defer a close of a span opened
+     * before the `[`. What it can't resolve stays in [inlineBuffer].
+     */
+    private suspend fun SemanticEventScope.resolveLabelEndRun(next: Char?) {
         closeLabelLocalEmphasisRun()
         // A leftover `*`/`_` run with nothing label-local open may still close a
         // span opened before the `[` — deferred to a label abort like a run
@@ -7037,17 +7078,6 @@ private class ParserState(
                 inlineBuffer.clear()
                 deferOuterClose(outer, toggleRun)
             }
-        }
-        // Any leftover run (no matching label-local frame) flushes as literal text
-        // — same fallback the rest of the parser uses when a run can't resolve.
-        if (inlineBuffer.isNotEmpty()) {
-            +inlineBuffer.toString()
-            inlineBuffer.clear()
-        }
-        // Drain inlineOpenStack down to the watermark (LIFO close).
-        while (inlineOpenStack.size > linkLabelOuterStackDepth) {
-            val frame = inlineOpenStack.removeLast()
-            unmark(frame.name, isTagged = frame.isTagged)
         }
     }
 
@@ -7712,6 +7742,7 @@ private class ParserState(
         // delimiters at the start of a paragraph are preceded by whitespace.
         prevInlineChar = null
         runPrevChar = null
+        runOpenPrevChar = null
         forceClosedSpans.clear()
     }
 
