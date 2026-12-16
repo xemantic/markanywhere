@@ -30,17 +30,29 @@ private const val XMLNS_NS = "http://www.w3.org/2000/xmlns/"
 
 private val HTML_ENCODINGS = setOf("text/html", "application/xhtml+xml")
 
+/**
+ * Appends the DOM nodes described by [events] to this element, as they arrive.
+ *
+ * A run of consecutive text events becomes a single DOM `Text` node, extended
+ * with each event, so a paragraph streamed token by token holds one text node
+ * while it is still open rather than one per token. Only a `Text` node this
+ * function created, and which is still the last child of its parent, is ever
+ * extended: nodes already in the element are left as they are. An empty text
+ * event creates no node.
+ */
 public suspend fun Element.appendSemanticEvents(
     events: Flow<SemanticEvent>
 ) {
 
     val path = mutableListOf(this)
     val childNamespaceStack = mutableListOf(namespaceURI ?: HTML_NS)
+    var lastText: org.w3c.dom.Text? = null
 
     events.collect { event ->
         when (event) {
 
             is Mark -> {
+                lastText = null
                 val parentChildNs = childNamespaceStack.last()
                 val elementNs = resolveElementNamespace(event.name, parentChildNs)
                 val element = event.toElement(elementNs)
@@ -49,14 +61,20 @@ public suspend fun Element.appendSemanticEvents(
                 childNamespaceStack += resolveChildrenNamespace(event, elementNs)
             }
 
-            is Text -> {
-                path.last().appendChild(
-                    document.createTextNode(event.text)
-                )
+            is Text -> if (event.text.isNotEmpty()) {
+                val parent = path.last()
+                val text = lastText
+                if (text != null && parent.lastChild == text) {
+                    text.appendData(event.text)
+                } else {
+                    lastText = document.createTextNode(event.text).also {
+                        parent.appendChild(it)
+                    }
+                }
             }
 
             is Unmark -> {
-                path.last().normalize()
+                lastText = null
                 path.removeLast()
                 childNamespaceStack.removeLast()
             }
