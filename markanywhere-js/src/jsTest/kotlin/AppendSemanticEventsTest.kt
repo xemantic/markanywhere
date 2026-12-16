@@ -16,9 +16,13 @@
 
 package com.xemantic.markanywhere.js
 
+import com.xemantic.kotlin.test.assert
 import com.xemantic.kotlin.test.sameAs
+import com.xemantic.markanywhere.SemanticEvent
 import com.xemantic.markanywhere.flow.semanticEvents
 import kotlinx.browser.document
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
@@ -375,6 +379,127 @@ class AppendSemanticEventsTest {
 
         // then
         div.innerHTML sameAs """<div data-json="{&quot;key&quot;: &quot;value&quot;}">Content</div>"""
+    }
+
+    @Test
+    fun `should merge streamed text into one Text node while the element is still open`() = runTest {
+        // given
+        val div = document.createElement("div")
+        var childNodesWhileStreaming = -1
+        val events = flow {
+            emit(SemanticEvent.Mark("p"))
+            emit(SemanticEvent.Text("Lorem"))
+            emit(SemanticEvent.Text(" ipsum"))
+            emit(SemanticEvent.Text(" dolor"))
+            childNodesWhileStreaming = div.firstChild!!.childNodes.length
+            emit(SemanticEvent.Unmark("p"))
+        }
+
+        // when
+        div.appendSemanticEvents(events)
+
+        // then
+        assert(childNodesWhileStreaming == 1)
+        div.innerHTML sameAs "<p>Lorem ipsum dolor</p>"
+    }
+
+    @Test
+    fun `should merge streamed text appended directly to the target element`() = runTest {
+        // given
+        val div = document.createElement("div")
+        val events = flowOf(
+            SemanticEvent.Text("Hello"),
+            SemanticEvent.Text(", "),
+            SemanticEvent.Text("World!")
+        )
+
+        // when
+        div.appendSemanticEvents(events)
+
+        // then
+        assert(div.childNodes.length == 1)
+        div.innerHTML sameAs "Hello, World!"
+    }
+
+    @Test
+    fun `should start a new Text node after an element`() = runTest {
+        // given
+        val div = document.createElement("div")
+        val events = flowOf(
+            SemanticEvent.Text("a"),
+            SemanticEvent.Text("b"),
+            SemanticEvent.Mark("b"),
+            SemanticEvent.Text("c"),
+            SemanticEvent.Unmark("b"),
+            SemanticEvent.Text("d"),
+            SemanticEvent.Text("e")
+        )
+
+        // when
+        div.appendSemanticEvents(events)
+
+        // then
+        assert(div.childNodes.length == 3)
+        div.innerHTML sameAs "ab<b>c</b>de"
+    }
+
+    @Test
+    fun `should leave Text nodes it did not create untouched`() = runTest {
+        // given
+        val div = document.createElement("div")
+        div.appendChild(document.createTextNode("foo"))
+        div.appendChild(document.createTextNode(""))
+        div.appendChild(document.createTextNode("bar"))
+        val events = flowOf(
+            SemanticEvent.Mark("p"),
+            SemanticEvent.Text("baz"),
+            SemanticEvent.Unmark("p"),
+            SemanticEvent.Text("qux")
+        )
+
+        // when
+        div.appendSemanticEvents(events)
+
+        // then
+        assert(div.childNodes.length == 5)
+        assert(div.firstChild!!.textContent == "foo")
+        div.innerHTML sameAs "foobar<p>baz</p>qux"
+    }
+
+    @Test
+    fun `should not extend its Text node when another node was appended after it`() = runTest {
+        // given
+        val div = document.createElement("div")
+        val events = flow {
+            emit(SemanticEvent.Text("a"))
+            div.appendChild(document.createElement("hr"))
+            emit(SemanticEvent.Text("b"))
+        }
+
+        // when
+        div.appendSemanticEvents(events)
+
+        // then
+        div.innerHTML sameAs "a<hr>b"
+    }
+
+    @Test
+    fun `should not create a Text node for an empty text event`() = runTest {
+        // given
+        val div = document.createElement("div")
+        val events = flowOf(
+            SemanticEvent.Mark("p"),
+            SemanticEvent.Text(""),
+            SemanticEvent.Unmark("p"),
+            SemanticEvent.Text("")
+        )
+
+        // when
+        div.appendSemanticEvents(events)
+
+        // then
+        assert(div.childNodes.length == 1)
+        assert(div.firstChild!!.childNodes.length == 0)
     }
 
 }
