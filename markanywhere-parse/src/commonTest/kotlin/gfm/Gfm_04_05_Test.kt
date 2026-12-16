@@ -744,7 +744,7 @@ class Gfm_04_05_Test {
     }
 
     @Test
-    fun `example 113 - tilde fence with language and extra info string`() = runTest {
+    fun `example 113 - DIVERGENCE - tilde fence with language and extra info string`() = runTest {
         // given
         val textFlow = buildString {
             +"~~~~    ruby startline=3 $%@#$\n"
@@ -758,9 +758,11 @@ class Gfm_04_05_Test {
         val parsed = textFlow.parse()
 
         // then
+        // DIVERGENCE: the rest of the info string after the language is kept
+        // as `data-info` (issue #222), which GFM's reference HTML drops.
         parsed.mergeAdjacentText() sameAs semanticEvents {
             "pre" {
-                "code"("class" to "language-ruby") {
+                "code"("class" to "language-ruby", "data-info" to "startline=3 $%@#$") {
                     +"def foo(x)\n  return 3\nend\n"
                 }
             }
@@ -825,7 +827,7 @@ class Gfm_04_05_Test {
     }
 
     @Test
-    fun `example 116 - tilde fence info string may contain backticks`() = runTest {
+    fun `example 116 - DIVERGENCE - tilde fence info string may contain backticks`() = runTest {
         // given
         val textFlow = """
             ~~~ aa ``` ~~~
@@ -837,9 +839,11 @@ class Gfm_04_05_Test {
         val parsed = textFlow.parse()
 
         // then
+        // DIVERGENCE: the rest of the info string after the language is kept
+        // as `data-info` (issue #222), which GFM's reference HTML drops.
         parsed.mergeAdjacentText() sameAs semanticEvents {
             "pre" {
-                "code"("class" to "language-aa") {
+                "code"("class" to "language-aa", "data-info" to "``` ~~~") {
                     +"foo\n"
                 }
             }
